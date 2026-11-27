@@ -1,0 +1,16 @@
+services:
+  database:
+    image: postgres:17-alpine
+    container_name: my-libris-pg
+    environment:
+      POSTGRES_USER: mylibris
+      POSTGRES_PASSWORD: mylibris_dev
+      POSTGRES_DB: my_libris
+    ports:
+      - "5433:5432"
+    volumes:
+      - my_libris_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  my_libris_pgdata:
