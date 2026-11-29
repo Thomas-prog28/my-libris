@@ -227,7 +227,7 @@
 @utility hero-band {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow: visible;
   background-image: var(--gradient-hero);
 
   &::before {

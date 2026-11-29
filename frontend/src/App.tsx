@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ChevronDown, RotateCcw, Search } from "lucide-react";
 import { BookCard } from "./components/BookCard";
 import { fetchLivresMembre, type LivreMembre } from "./lib/books-api";
 import { fetchMembres, type Membre } from "./lib/members-api";
@@ -65,21 +65,57 @@ export function App() {
           {activeMembre && (
             <nav
               aria-label="Changer de membre"
-              onPointerEnter={() => otherMembres.length > 0 && setOpenSwitcher(true)}
-              onPointerLeave={() => setOpenSwitcher(false)}
-              className="relative inline-flex items-center justify-end"
+              onMouseEnter={() => {
+                if (window.matchMedia("(hover: hover)").matches && otherMembres.length > 0) {
+                  setOpenSwitcher(true);
+                }
+              }}
+              onMouseLeave={() => {
+                if (window.matchMedia("(hover: hover)").matches) {
+                  setOpenSwitcher(false);
+                }
+              }}
+              className="relative z-50 inline-flex items-center justify-end"
             >
+              <button
+                type="button"
+                aria-expanded={openSwitcher}
+                onClick={() => setOpenSwitcher((prev) => !prev)}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-on-hero/45 bg-card py-1.5 pl-1.5 pr-3.5 text-sm font-semibold text-foreground shadow-sm transition hover:bg-card/95 sm:order-2"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  {getInitial(activeMembre.prenom)}
+                </span>
+                <span>{activeMembre.prenom}</span>
+                {otherMembres.length > 0 && (
+                  <>
+                    <ChevronDown
+                      className={cn(
+                        "h-3.5 w-3.5 text-muted-foreground transition-transform duration-300 sm:hidden",
+                        openSwitcher && "rotate-180 text-primary",
+                      )}
+                    />
+                    <ChevronLeft
+                      className={cn(
+                        "hidden h-3.5 w-3.5 text-muted-foreground transition-transform duration-300 sm:block",
+                        openSwitcher && "-translate-x-0.5 text-primary",
+                      )}
+                    />
+                  </>
+                )}
+              </button>
+
               {otherMembres.length > 0 && (
                 <div
                   className={cn(
-                    "grid transition-[grid-template-columns,opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    "absolute right-0 top-full z-50 mt-2 w-max min-w-full origin-top-right transition-all duration-300 ease-out sm:static sm:order-1 sm:mt-0 sm:w-auto sm:min-w-0 sm:origin-right sm:grid sm:transition-[grid-template-columns,opacity,transform] sm:duration-500",
                     openSwitcher
-                      ? "delay-100 grid-cols-[1fr] translate-x-0 opacity-100"
-                      : "pointer-events-none delay-0 grid-cols-[0fr] translate-x-4 opacity-0",
+                      ? "translate-y-0 scale-100 opacity-100 sm:delay-100 sm:grid-cols-[1fr] sm:translate-x-0 sm:scale-100"
+                      : "pointer-events-none -translate-y-1 scale-95 opacity-0 sm:delay-0 sm:grid-cols-[0fr] sm:translate-x-4 sm:translate-y-0 sm:scale-100",
                   )}
                 >
-                  <div className="min-w-0 overflow-hidden pr-1.5">
-                    <div className="user-slide-tray flex items-center gap-1 rounded-full border border-on-hero/35 px-1.5 py-1 shadow-sm backdrop-blur-md">
+                  <div className="sm:min-w-0 sm:overflow-hidden sm:pr-1.5">
+                    <div className="user-slide-tray flex flex-col gap-1 rounded-2xl border border-border bg-card p-1.5 shadow-xl sm:flex-row sm:items-center sm:rounded-full sm:border-on-hero/35 sm:bg-transparent sm:py-1 sm:shadow-sm sm:backdrop-blur-md">
                       {otherMembres.map((membre) => (
                         <button
                           key={membre.id}
@@ -88,7 +124,7 @@ export function App() {
                             setActiveSlug(membre.slug);
                             setOpenSwitcher(false);
                           }}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-foreground/90 transition-colors hover:bg-card hover:text-primary"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted hover:text-primary sm:py-1"
                         >
                           <span className="flex h-4 w-4 items-center justify-center rounded-full bg-bookmark-soft text-[10px] font-semibold text-pop">
                             {getInitial(membre.prenom)}
@@ -100,25 +136,6 @@ export function App() {
                   </div>
                 </div>
               )}
-
-              <button
-                type="button"
-                onClick={() => setOpenSwitcher((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-on-hero/45 bg-card/95 py-1.5 pl-1.5 pr-3.5 text-sm font-semibold text-foreground shadow-sm backdrop-blur-md transition hover:bg-card"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                  {getInitial(activeMembre.prenom)}
-                </span>
-                <span>{activeMembre.prenom}</span>
-                {otherMembres.length > 0 && (
-                  <ChevronLeft
-                    className={cn(
-                      "h-3.5 w-3.5 text-muted-foreground transition-transform duration-300",
-                      openSwitcher && "-translate-x-0.5 text-primary",
-                    )}
-                  />
-                )}
-              </button>
             </nav>
           )}
         </div>
