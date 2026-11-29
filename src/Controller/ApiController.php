@@ -49,6 +49,12 @@ final class ApiController extends AbstractController
         $recherche = mb_strtolower(trim($request->query->getString('q')));
 
         $qb = $livreRepository->createQueryBuilder('l')
+            ->leftJoin('l.categorie', 'c')
+            ->addSelect('c')
+            ->leftJoin('l.auteur', 'a')
+            // ->addSelect('a')
+            ->leftJoin('l.edition', 'e')
+            ->addSelect('e')
             ->andWhere('l.membre = :membre')
             ->setParameter('membre', $membre)
             ->orderBy('l.dateAjout', 'DESC')
@@ -70,7 +76,7 @@ final class ApiController extends AbstractController
         }
 
         if ($recherche !== '') {
-            $qb->andWhere('LOWER(l.titre) LIKE :q OR LOWER(a.nomComplet) LIKE :q')
+            $qb->andWhere('(LOWER(l.titre) LIKE :q OR LOWER(a.nomComplet) LIKE :q)')
                 ->setParameter('q', '%' . $recherche . '%');
         }
 

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
+import { BookCard } from "./components/BookCard";
+import { fetchLivresMembre, type LivreMembre } from "./lib/books-api";
 import { fetchMembres, type Membre } from "./lib/members-api";
 import { cn } from "./lib/utils";
 
@@ -11,6 +13,8 @@ export function App() {
   const [membres, setMembres] = useState<Membre[]>([]);
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const [openSwitcher, setOpenSwitcher] = useState(false);
+  const [livres, setLivres] = useState<LivreMembre[]>([]);
+  const [loadingLivres, setLoadingLivres] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -22,9 +26,27 @@ export function App() {
         }
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : "Erreur de chargement");
+        setError(err instanceof Error ? err.message : "Erreur de chargement des membres");
       });
   }, []);
+
+  useEffect(() => {
+    if (!activeSlug) return;
+
+    setLoadingLivres(true);
+    setError(null);
+
+    fetchLivresMembre(activeSlug)
+      .then((listeLivres) => {
+        setLivres(listeLivres);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Erreur de chargement des livres");
+      })
+      .finally(() => {
+        setLoadingLivres(false);
+      });
+  }, [activeSlug]);
 
   const activeMembre = membres.find((m) => m.slug === activeSlug) ?? membres[0] ?? null;
   const otherMembres = activeMembre ? membres.filter((m) => m.slug !== activeMembre.slug) : [];
@@ -50,10 +72,10 @@ export function App() {
               {otherMembres.length > 0 && (
                 <div
                   className={cn(
-                    "grid transition-[grid-template-columns,opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    "grid transition-[grid-template-columns,opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
                     openSwitcher
-                      ? "grid-cols-[1fr] translate-x-0 opacity-100 delay-100"
-                      : "pointer-events-none grid-cols-[0fr] translate-x-4 opacity-0 delay-0",
+                      ? "delay-100 grid-cols-[1fr] translate-x-0 opacity-100"
+                      : "pointer-events-none delay-0 grid-cols-[0fr] translate-x-4 opacity-0",
                   )}
                 >
                   <div className="min-w-0 overflow-hidden pr-1.5">
@@ -104,19 +126,46 @@ export function App() {
 
       <main className="mx-auto max-w-5xl px-6 py-8">
         {error && (
-          <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {error} — vérifie que le serveur Symfony tourne bien sur http://127.0.0.1:8000 et que CORS est configuré.
+          <p className="mb-6 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {error}
           </p>
         )}
 
         {activeMembre && (
-          <div className="rounded-xl border bg-card p-6 shadow-sm">
-            <p className="text-sm text-muted-foreground">Membre actif</p>
-            <p className="mt-1 text-xl font-semibold">{activeMembre.prenom}</p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {activeMembre.nbLivres} livre(s) enregistré(s) en base
-            </p>
-          </div>
+          <section aria-labelledby="collection-heading">
+            <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="collection-heading" className="text-2xl font-bold tracking-tight">
+                Bibliothèque de {activeMembre.prenom}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {loadingLivres
+                  ? "Chargement des livres..."
+                  : `${livres.length} livre${livres.length > 1 ? "s" : ""}`}
+              </p>
+            </div>
+
+            {!loadingLivres && livres.length === 0 ? (
+              <div className="rounded-xl border border-dashed bg-card/60 p-10 text-center text-sm text-muted-foreground">
+                Aucun livre enregistré dans la bibliothèque de {activeMembre.prenom} pour le moment.
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {livres.map((livre, index) => (
+                  <BookCard
+                    key={livre.id}
+                    index={index}
+                    title={livre.titre}
+                    author={livre.auteur.nomComplet ?? "Auteur inconnu"}
+                    category={livre.categorie.libelle ?? "Sans catégorie"}
+                    edition={livre.edition?.nom ?? "Édition non précisée"}
+                    summary={livre.resume ?? "Aucun résumé disponible pour cet ouvrage."}
+                    coverUrl={livre.couvertureUrl}
+                    variant="owned"
+                  />
+                ))}
+              </div>
+            )}
+          </section>
         )}
       </main>
     </div>
