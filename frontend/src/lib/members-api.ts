@@ -8,6 +8,28 @@ export interface Membre {
   nbLivres: number;
 }
 
+const ACTIVE_MEMBER_STORAGE_KEY = "my_libris:active_member_slug";
+
+export function getStoredMemberSlug(): string | null {
+  try {
+    return window.localStorage.getItem(ACTIVE_MEMBER_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredMemberSlug(slug: string | null): void {
+  try {
+    if (slug) {
+      window.localStorage.setItem(ACTIVE_MEMBER_STORAGE_KEY, slug);
+    } else {
+      window.localStorage.removeItem(ACTIVE_MEMBER_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore les erreurs d'accès au localStorage
+  }
+}
+
 const API_BASE_URL = "http://127.0.0.1:8000";
 
 export async function fetchMembres(): Promise<Membre[]> {

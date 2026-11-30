@@ -1,44 +1,13 @@
-/*
- * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
- * - Keep every @import in this top block, above @theme and the rest of the file. Install an
- *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
- *   build resolves @import from the filesystem. Load those with a <link> in the head() of
- *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
- */
-@import "tailwindcss" source(none);
+@import "tailwindcss";
 @source "../src";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Design system definition.
- *
- * The design lives in this file: oklch color tokens on the shadcn variables
- * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
- * new tokens as needed, font tokens, and custom styles and animations.
- *
- * The @theme inline block maps CSS custom properties to Tailwind utility
- * classes (e.g. --color-primary -> bg-primary, text-primary).
- *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
- *
- * To add a new semantic color:
- * 1. Add the variable to :root (light value) and .dark (dark value)
- * 2. Register it in @theme inline as --color-<name>: var(--<name>)
- */
-
 @theme inline {
-  --font-serif: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "DM Sans", ui-serif, Georgia, Cambria, "Times New Roman", serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -58,235 +27,123 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-ring-offset-background: var(--background);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-surface-shelf: var(--surface-shelf);
-  --color-bookmark: var(--bookmark);
-  --color-bookmark-soft: var(--bookmark-soft);
-  --color-cover-paper: var(--cover-paper);
-  --color-cover-ink: var(--cover-ink);
-  --color-cover-frame: var(--cover-frame);
-  --color-pop: var(--pop);
-  --color-pop-foreground: var(--pop-foreground);
-  --color-sun: var(--sun);
-  --color-sun-foreground: var(--sun-foreground);
+
   --color-on-hero: var(--on-hero);
   --color-on-hero-muted: var(--on-hero-muted);
+  --color-bookmark-soft: var(--bookmark-soft);
+  --color-pop: var(--pop);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.985 0.006 250);
-  --foreground: oklch(0.24 0.035 285);
-  --card: oklch(1 0 0);
-  --card-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
-  --primary: oklch(0.55 0.26 345);
-  --primary-foreground: oklch(0.99 0.01 345);
-  --secondary: oklch(0.945 0.045 118);
-  --secondary-foreground: oklch(0.33 0.1 118);
-  --muted: oklch(0.955 0.012 250);
-  --muted-foreground: oklch(0.47 0.025 265);
-  --accent: oklch(0.83 0.2 118);
-  --accent-foreground: oklch(0.27 0.09 118);
-  --destructive: oklch(0.56 0.23 18);
-  --destructive-foreground: oklch(0.99 0.01 18);
-  --border: oklch(0.89 0.02 260);
-  --input: oklch(0.82 0.03 260);
-  --ring: var(--primary);
-  --chart-1: var(--primary);
-  --chart-2: var(--pop);
-  --chart-3: var(--accent);
-  --chart-4: var(--sun);
-  --chart-5: oklch(0.65 0.13 240);
-  --sidebar: var(--background);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
-  --pop: oklch(0.55 0.21 262);
-  --pop-foreground: oklch(0.99 0.01 262);
-  --sun: oklch(0.8 0.18 85);
-  --sun-foreground: oklch(0.3 0.09 85);
-  --on-hero: oklch(0.99 0.006 345);
-  --on-hero-muted: oklch(0.96 0.02 345 / 88%);
-  --surface-shelf: oklch(0.955 0.05 118);
-  --bookmark: oklch(0.55 0.21 262);
-  --bookmark-soft: oklch(0.93 0.05 262);
-  --cover-paper: oklch(0.93 0.07 118);
-  --cover-ink: oklch(0.27 0.05 285);
-  --cover-frame: oklch(1 0 0 / 92%);
-  --surface-badge-tray: linear-gradient(270deg, oklch(1 0 0 / 88%) 0%, oklch(1 0 0 / 56%) 100%);
-  --gradient-hero:
-    linear-gradient(112deg, oklch(0.52 0.26 345) 0%, oklch(0.6 0.23 18) 52%, oklch(0.68 0.19 52) 100%);
-  --gradient-pop: linear-gradient(135deg, var(--primary), var(--sun));
-  --shadow-book:
-    0 1px 2px oklch(0.24 0.035 285 / 7%),
-    0 10px 24px -10px oklch(0.24 0.035 285 / 18%),
-    -2px 0 6px -2px oklch(0.24 0.035 285 / 11%);
-  --shadow-book-hover:
-    0 2px 6px oklch(0.24 0.035 285 / 9%),
-    0 18px 34px -12px oklch(0.24 0.035 285 / 24%),
-    -3px 0 8px -2px oklch(0.24 0.035 285 / 13%);
-  --shadow-pop: 0 14px 30px -14px oklch(0.52 0.26 345 / 55%);
+  --radius: 0.75rem;
+
+  --background: oklch(0.985 0.004 65);
+  --foreground: oklch(0.21 0.015 30);
+
+  --card: oklch(0.998 0.002 65);
+  --card-foreground: oklch(0.21 0.015 30);
+
+  --popover: oklch(0.998 0.002 65);
+  --popover-foreground: oklch(0.21 0.015 30);
+
+  --primary: oklch(0.49 0.19 24);
+  --primary-foreground: oklch(0.99 0.005 65);
+
+  --secondary: oklch(0.95 0.012 55);
+  --secondary-foreground: oklch(0.25 0.015 30);
+
+  --muted: oklch(0.955 0.008 55);
+  --muted-foreground: oklch(0.5 0.015 35);
+
+  --accent: oklch(0.94 0.02 45);
+  --accent-foreground: oklch(0.25 0.02 25);
+
+  --destructive: oklch(0.55 0.21 25);
+  --destructive-foreground: oklch(0.99 0.005 65);
+
+  --border: oklch(0.89 0.012 50);
+  --input: oklch(0.89 0.012 50);
+  --ring: oklch(0.49 0.19 24);
+
+  --on-hero: oklch(0.99 0.005 65);
+  --on-hero-muted: oklch(0.92 0.02 45);
+  --bookmark-soft: oklch(0.93 0.045 35);
+  --pop: oklch(0.54 0.2 32);
 }
 
 .dark {
-  --background: oklch(0.17 0.025 285);
-  --foreground: oklch(0.96 0.01 285);
-  --card: oklch(0.22 0.03 285);
-  --card-foreground: var(--foreground);
-  --primary: oklch(0.74 0.2 350);
-  --primary-foreground: oklch(0.17 0.03 350);
-  --secondary: oklch(0.28 0.05 118);
-  --secondary-foreground: oklch(0.9 0.09 118);
-  --muted: oklch(0.26 0.025 285);
-  --muted-foreground: oklch(0.75 0.02 285);
-  --accent: oklch(0.78 0.17 118);
-  --accent-foreground: oklch(0.19 0.05 118);
-  --destructive: oklch(0.72 0.17 18);
-  --destructive-foreground: oklch(0.17 0.02 18);
-  --border: oklch(0.96 0.01 285 / 16%);
-  --input: oklch(0.96 0.01 285 / 24%);
-  --pop: oklch(0.7 0.16 262);
-  --pop-foreground: oklch(0.17 0.02 262);
-  --sun: oklch(0.8 0.15 85);
-  --sun-foreground: oklch(0.22 0.05 85);
-  --on-hero: oklch(0.98 0.008 345);
-  --on-hero-muted: oklch(0.95 0.02 345 / 85%);
-  --surface-shelf: oklch(0.25 0.045 118);
-  --bookmark: oklch(0.72 0.15 262);
-  --bookmark-soft: oklch(0.3 0.05 262);
-  --cover-paper: oklch(0.3 0.05 118);
-  --cover-ink: oklch(0.95 0.02 118);
-  --cover-frame: oklch(0.22 0.03 285 / 90%);
-  --surface-badge-tray: linear-gradient(270deg,
-      oklch(0.22 0.03 285 / 88%) 0%,
-      oklch(0.22 0.03 285 / 56%) 100%);
-  --gradient-hero:
-    linear-gradient(112deg, oklch(0.36 0.19 345) 0%, oklch(0.4 0.17 18) 52%, oklch(0.44 0.14 52) 100%);
-  --gradient-pop: linear-gradient(135deg, var(--primary), var(--sun));
-  --shadow-book:
-    0 1px 2px oklch(0 0 0 / 30%),
-    0 10px 24px -10px oklch(0 0 0 / 45%);
-  --shadow-book-hover:
-    0 2px 6px oklch(0 0 0 / 35%),
-    0 18px 34px -12px oklch(0 0 0 / 55%);
-  --shadow-pop: 0 14px 30px -14px oklch(0.74 0.2 350 / 45%);
+  --background: oklch(0.16 0.012 30);
+  --foreground: oklch(0.95 0.008 60);
+
+  --card: oklch(0.2 0.014 30);
+  --card-foreground: oklch(0.95 0.008 60);
+
+  --popover: oklch(0.2 0.014 30);
+  --popover-foreground: oklch(0.95 0.008 60);
+
+  --primary: oklch(0.62 0.19 25);
+  --primary-foreground: oklch(0.99 0.005 65);
+
+  --secondary: oklch(0.26 0.015 30);
+  --secondary-foreground: oklch(0.92 0.01 60);
+
+  --muted: oklch(0.25 0.012 30);
+  --muted-foreground: oklch(0.68 0.012 45);
+
+  --accent: oklch(0.28 0.02 30);
+  --accent-foreground: oklch(0.95 0.008 60);
+
+  --destructive: oklch(0.6 0.2 25);
+  --destructive-foreground: oklch(0.99 0.005 65);
+
+  --border: oklch(0.3 0.015 30);
+  --input: oklch(0.3 0.015 30);
+  --ring: oklch(0.62 0.19 25);
+
+  --on-hero: oklch(0.99 0.005 65);
+  --on-hero-muted: oklch(0.9 0.025 45);
+  --bookmark-soft: oklch(0.3 0.05 30);
+  --pop: oklch(0.68 0.18 35);
 }
 
 @layer base {
   * {
-    border-color: var(--color-border);
+    border-color: var(--border);
   }
 
   body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
+    background-color: var(--background);
+    color: var(--foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
-
-  h1,
-  h2,
-  h3 {
-    font-family: var(--font-serif);
   }
 }
 
-@keyframes bookFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Bold hero band: vivid gradient, darkened under the text so it stays readable. */
-@utility hero-band {
+.hero-band {
   position: relative;
-  isolation: isolate;
   overflow: visible;
-  background-image: var(--gradient-hero);
+  background-image:
+    repeating-linear-gradient(
+      -55deg,
+      oklch(1 0 0 / 0.05) 0px,
+      oklch(1 0 0 / 0.05) 6px,
+      transparent 6px,
+      transparent 16px
+    ),
+    linear-gradient(125deg, oklch(0.45 0.19 18) 0%, oklch(0.55 0.19 34) 55%, oklch(0.62 0.17 48) 100%);
+}
 
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-image:
-      linear-gradient(90deg,
-        oklch(0.22 0.05 345 / 58%) 0%,
-        oklch(0.22 0.05 345 / 22%) 46%,
-        transparent 80%),
-      radial-gradient(70% 130% at 88% 0%, oklch(1 0 0 / 18%) 0%, transparent 62%),
-      repeating-linear-gradient(115deg,
-        oklch(1 0 0 / 7%) 0 2px,
-        transparent 2px 16px);
+.user-slide-tray {
+  background-color: var(--card);
+}
+
+@media (min-width: 640px) {
+  .user-slide-tray {
+    background-color: color-mix(in oklch, var(--card) 82%, transparent);
   }
-}
-
-@utility pop-shadow {
-  box-shadow: var(--shadow-pop);
-}
-
-@utility user-slide-tray {
-  background-image: var(--surface-badge-tray);
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-@utility book-cover {
-  position: relative;
-  overflow: hidden;
-  border-radius: 3px 6px 6px 3px;
-  box-shadow: var(--shadow-book);
-  transition:
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 10px;
-    background: linear-gradient(90deg,
-        oklch(0.18 0.015 50 / 22%) 0%,
-        oklch(1 0 0 / 16%) 38%,
-        transparent 100%);
-    pointer-events: none;
-  }
-}
-
-@utility book-reveal {
-  animation: bookFadeUp 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.group:hover .book-cover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-book-hover);
 }

@@ -24,7 +24,7 @@ export function BookCover({
   return (
     <div
       className={cn(
-        "book-cover aspect-[2/3] shrink-0 select-none border border-border/80 bg-cover-paper",
+        "book-cover aspect-2/3 shrink-0 select-none border border-border/80 bg-cover-paper",
         muted && "opacity-90 saturate-[0.82]",
         className,
       )}
