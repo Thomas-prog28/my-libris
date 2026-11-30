@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent, type WheelEvent } from "react";
-import { ArrowRight, ChevronDown, ChevronLeft, RotateCcw, Search, Users } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, RotateCcw, Search } from "lucide-react";
 import { BookCard } from "./components/BookCard";
 import {
   fetchLivresMembre,
@@ -27,8 +27,8 @@ function getInitial(name: string): string {
 
 function getCapsuleOpacityClass(distanceFromFocus: number): string {
   if (distanceFromFocus === 0) return "opacity-100 scale-100";
-  if (distanceFromFocus === 1) return "opacity-45 scale-[0.97] hover:opacity-85";
-  return "opacity-20 scale-[0.94] hover:opacity-80";
+  if (distanceFromFocus === 1) return "opacity-45 scale-[0.98] hover:opacity-85";
+  return "opacity-20 scale-[0.96] hover:opacity-80";
 }
 
 interface MemberCapsulePickerProps {
@@ -37,24 +37,22 @@ interface MemberCapsulePickerProps {
 }
 
 function MemberCapsulePicker({ membres, onSelectMembre }: MemberCapsulePickerProps) {
-  const visibleMembres = membres.slice(0, 3);
   const [focusIndex, setFocusIndex] = useState(0);
   const wheelLockRef = useRef(0);
   const touchStartYRef = useRef<number | null>(null);
 
   const stepIndex = (delta: number) => {
-    if (visibleMembres.length <= 1) return;
+    if (membres.length <= 1) return;
     setFocusIndex((prev) => {
       const next = prev + delta;
       if (next < 0) return 0;
-      if (next >= visibleMembres.length) return visibleMembres.length - 1;
+      if (next >= membres.length) return membres.length - 1;
       return next;
     });
   };
 
   const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
-    if (visibleMembres.length <= 1) return;
-    e.preventDefault();
+    if (membres.length <= 1) return;
 
     const now = Date.now();
     if (now - wheelLockRef.current < 160) return;
@@ -69,7 +67,7 @@ function MemberCapsulePicker({ membres, onSelectMembre }: MemberCapsulePickerPro
   };
 
   const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
-    if (touchStartYRef.current === null || visibleMembres.length <= 1) return;
+    if (touchStartYRef.current === null || membres.length <= 1) return;
     const currentY = e.touches[0]?.clientY;
     if (currentY === undefined) return;
 
@@ -84,13 +82,25 @@ function MemberCapsulePicker({ membres, onSelectMembre }: MemberCapsulePickerPro
     touchStartYRef.current = null;
   };
 
-  if (visibleMembres.length === 0) {
+  if (membres.length === 0) {
     return (
       <p className="text-center text-sm text-muted-foreground">
         Aucun profil disponible en base.
       </p>
     );
   }
+
+  const windowSize = Math.min(3, membres.length);
+  const startIndex =
+    membres.length <= 3
+      ? 0
+      : Math.max(0, Math.min(focusIndex - 1, membres.length - windowSize));
+  const visibleEntries = membres
+    .slice(startIndex, startIndex + windowSize)
+    .map((membre, offset) => ({
+      membre,
+      realIndex: startIndex + offset,
+    }));
 
   return (
     <div
@@ -100,11 +110,11 @@ function MemberCapsulePicker({ membres, onSelectMembre }: MemberCapsulePickerPro
       onTouchEnd={handleTouchEnd}
       role="listbox"
       aria-label="Choisir un profil utilisateur"
-      className="mx-auto flex w-full max-w-sm select-none flex-col gap-3.5 py-2"
+      className="mx-auto flex w-full max-w-xl select-none flex-col gap-4 py-2"
     >
-      {visibleMembres.map((membre, index) => {
-        const distance = Math.abs(index - focusIndex);
-        const isFocused = index === focusIndex;
+      {visibleEntries.map(({ membre, realIndex }) => {
+        const distance = Math.abs(realIndex - focusIndex);
+        const isFocused = realIndex === focusIndex;
 
         return (
           <button
@@ -112,29 +122,38 @@ function MemberCapsulePicker({ membres, onSelectMembre }: MemberCapsulePickerPro
             type="button"
             role="option"
             aria-selected={isFocused}
-            onMouseEnter={() => setFocusIndex(index)}
+            onMouseEnter={() => setFocusIndex(realIndex)}
             onClick={() => onSelectMembre(membre.slug)}
             className={cn(
-              "group flex w-full cursor-pointer items-center justify-between gap-3 rounded-full border px-4 py-3 text-left shadow-sm transition-all duration-300 ease-out",
+              "group flex w-full cursor-pointer items-center justify-between gap-4 rounded-full px-7 py-4 text-left transition-all duration-300 ease-out",
               isFocused
-                ? "border-primary bg-card text-foreground shadow-md ring-2 ring-primary/20"
-                : "border-border/80 bg-card/90 text-foreground/85",
+                ? "psyche-capsule-active text-white"
+                : "psyche-capsule-idle text-foreground",
               getCapsuleOpacityClass(distance),
             )}
           >
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+            <span className="flex min-w-0 items-center gap-4">
+              <span
+                className={cn(
+                  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-extrabold shadow-md",
+                  isFocused
+                    ? "bg-white/20 text-white backdrop-blur-xs"
+                    : "bg-primary text-primary-foreground",
+                )}
+              >
                 {getInitial(membre.prenom)}
               </span>
-              <span className="truncate font-serif text-lg font-semibold">
+              <span className="truncate font-psyche text-xl font-bold tracking-wide sm:text-2xl">
                 {membre.prenom}
               </span>
             </span>
 
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
-              {isFocused && <span className="hidden sm:inline">Sélectionné</span>}
-              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </span>
+            <ArrowRight
+              className={cn(
+                "h-5 w-5 shrink-0 transition-transform duration-200 group-hover:translate-x-1",
+                isFocused ? "text-white" : "text-primary",
+              )}
+            />
           </button>
         );
       })}
@@ -293,92 +312,77 @@ export function App() {
           </button>
 
           {screen === "library" && activeMembre && (
-            <div className="flex items-center gap-2">
+            <nav
+              aria-label="Changer de membre"
+              onMouseEnter={() => {
+                if (window.matchMedia("(hover: hover)").matches && otherMembres.length > 0) {
+                  setOpenSwitcher(true);
+                }
+              }}
+              onMouseLeave={() => {
+                if (window.matchMedia("(hover: hover)").matches) {
+                  setOpenSwitcher(false);
+                }
+              }}
+              className="relative z-50 inline-flex items-center justify-end"
+            >
               <button
                 type="button"
-                onClick={() => {
-                  setOpenSwitcher(false);
-                  setScreen("home");
-                }}
-                title="Revenir à l'écran d'accueil des profils"
-                className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-on-hero/30 bg-card/15 px-3 py-1.5 text-xs font-medium text-on-hero transition hover:bg-card/25 sm:inline-flex"
+                aria-expanded={openSwitcher}
+                onClick={() => setOpenSwitcher((prev) => !prev)}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-on-hero/45 bg-card py-1.5 pl-1.5 pr-3.5 text-sm font-semibold text-foreground shadow-sm transition hover:bg-card/95 sm:order-2"
               >
-                <Users className="h-3.5 w-3.5" />
-                <span>Profils</span>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  {getInitial(activeMembre.prenom)}
+                </span>
+                <span>{activeMembre.prenom}</span>
+                {otherMembres.length > 0 &&
+                  (isMobile ? (
+                    <ChevronDown
+                      className={cn(
+                        "h-3.5 w-3.5 text-muted-foreground transition-transform duration-300",
+                        openSwitcher && "rotate-180 text-primary",
+                      )}
+                    />
+                  ) : (
+                    <ChevronLeft
+                      className={cn(
+                        "h-3.5 w-3.5 text-muted-foreground transition-transform duration-300",
+                        openSwitcher && "-translate-x-0.5 text-primary",
+                      )}
+                    />
+                  ))}
               </button>
 
-              <nav
-                aria-label="Changer de membre"
-                onMouseEnter={() => {
-                  if (window.matchMedia("(hover: hover)").matches && otherMembres.length > 0) {
-                    setOpenSwitcher(true);
-                  }
-                }}
-                onMouseLeave={() => {
-                  if (window.matchMedia("(hover: hover)").matches) {
-                    setOpenSwitcher(false);
-                  }
-                }}
-                className="relative z-50 inline-flex items-center justify-end"
-              >
-                <button
-                  type="button"
-                  aria-expanded={openSwitcher}
-                  onClick={() => setOpenSwitcher((prev) => !prev)}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-on-hero/45 bg-card py-1.5 pl-1.5 pr-3.5 text-sm font-semibold text-foreground shadow-sm transition hover:bg-card/95 sm:order-2"
+              {otherMembres.length > 0 && (
+                <div
+                  className={cn(
+                    "absolute right-0 top-full z-50 mt-2 w-max min-w-full origin-top-right transition-all duration-300 ease-out sm:static sm:order-1 sm:mt-0 sm:w-auto sm:min-w-0 sm:origin-right sm:grid sm:transition-[grid-template-columns,opacity,transform] sm:duration-500",
+                    openSwitcher
+                      ? "translate-y-0 scale-100 opacity-100 sm:delay-100 sm:grid-cols-[1fr] sm:translate-x-0 sm:scale-100"
+                      : "pointer-events-none -translate-y-1 scale-95 opacity-0 sm:delay-0 sm:grid-cols-[0fr] sm:translate-x-4 sm:translate-y-0 sm:scale-100",
+                  )}
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                    {getInitial(activeMembre.prenom)}
-                  </span>
-                  <span>{activeMembre.prenom}</span>
-                  {otherMembres.length > 0 &&
-                    (isMobile ? (
-                      <ChevronDown
-                        className={cn(
-                          "h-3.5 w-3.5 text-muted-foreground transition-transform duration-300",
-                          openSwitcher && "rotate-180 text-primary",
-                        )}
-                      />
-                    ) : (
-                      <ChevronLeft
-                        className={cn(
-                          "h-3.5 w-3.5 text-muted-foreground transition-transform duration-300",
-                          openSwitcher && "-translate-x-0.5 text-primary",
-                        )}
-                      />
-                    ))}
-                </button>
-
-                {otherMembres.length > 0 && (
-                  <div
-                    className={cn(
-                      "absolute right-0 top-full z-50 mt-2 w-max min-w-full origin-top-right transition-all duration-300 ease-out sm:static sm:order-1 sm:mt-0 sm:w-auto sm:min-w-0 sm:origin-right sm:grid sm:transition-[grid-template-columns,opacity,transform] sm:duration-500",
-                      openSwitcher
-                        ? "translate-y-0 scale-100 opacity-100 sm:delay-100 sm:grid-cols-[1fr] sm:translate-x-0 sm:scale-100"
-                        : "pointer-events-none -translate-y-1 scale-95 opacity-0 sm:delay-0 sm:grid-cols-[0fr] sm:translate-x-4 sm:translate-y-0 sm:scale-100",
-                    )}
-                  >
-                    <div className="sm:min-w-0 sm:overflow-hidden sm:pr-1.5">
-                      <div className="user-slide-tray flex flex-col gap-1 rounded-2xl border border-border bg-card p-1.5 shadow-xl sm:flex-row sm:items-center sm:rounded-full sm:border-on-hero/35 sm:bg-transparent sm:py-1 sm:shadow-sm sm:backdrop-blur-md">
-                        {otherMembres.map((membre) => (
-                          <button
-                            key={membre.id}
-                            type="button"
-                            onClick={() => selectMember(membre.slug)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted hover:text-primary sm:py-1"
-                          >
-                            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-bookmark-soft text-[10px] font-semibold text-pop">
-                              {getInitial(membre.prenom)}
-                            </span>
-                            <span>{membre.prenom}</span>
-                          </button>
-                        ))}
-                      </div>
+                  <div className="sm:min-w-0 sm:overflow-hidden sm:pr-1.5">
+                    <div className="user-slide-tray flex flex-col gap-1 rounded-2xl border border-border bg-card p-1.5 shadow-xl sm:flex-row sm:items-center sm:rounded-full sm:border-on-hero/35 sm:bg-transparent sm:py-1 sm:shadow-sm sm:backdrop-blur-md">
+                      {otherMembres.map((membre) => (
+                        <button
+                          key={membre.id}
+                          type="button"
+                          onClick={() => selectMember(membre.slug)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted hover:text-primary sm:py-1"
+                        >
+                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-bookmark-soft text-[10px] font-semibold text-pop">
+                            {getInitial(membre.prenom)}
+                          </span>
+                          <span>{membre.prenom}</span>
+                        </button>
+                      ))}
                     </div>
                   </div>
-                )}
-              </nav>
-            </div>
+                </div>
+              )}
+            </nav>
           )}
         </div>
       </header>

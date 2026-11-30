@@ -25,6 +25,8 @@ export interface LivreMembre {
   } | null;
 }
 
+const API_BASE_URL = "http://127.0.0.1:8000";
+
 export async function fetchLivresMembre(
   slug: string,
   filtres: FiltresActifs = { q: "", categorie: "", auteur: "", edition: "" },
@@ -37,12 +39,15 @@ export async function fetchLivresMembre(
   if (filtres.edition) params.set("edition", filtres.edition);
 
   const queryString = params.toString();
-  const url = `/api/membres/${encodeURIComponent(slug)}/livres${queryString ? `?${queryString}` : ""}`;
+  const url = `${API_BASE_URL}/api/membres/${encodeURIComponent(slug)}/livres${
+    queryString ? `?${queryString}` : ""
+  }`;
 
   const response = await fetch(url);
   if (!response.ok) {
-    throw new Error(`Erreur API (${response.status})`);
+    throw new Error(`Erreur API livres (${response.status})`);
   }
 
-  return response.json() as Promise<LivreMembre[]>;
+  const data = (await response.json()) as { livres?: LivreMembre[] } | LivreMembre[];
+  return Array.isArray(data) ? data : (data.livres ?? []);
 }

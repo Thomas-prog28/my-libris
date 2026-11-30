@@ -10,180 +10,153 @@ use App\Entity\LivreCatalogueExterne;
 use App\Entity\Membre;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
-use Symfony\Component\String\Slugger\AsciiSlugger;
 
 class AppFixtures extends Fixture
 {
     public function load(ObjectManager $manager): void
     {
-        $slugger = new AsciiSlugger();
-        $slugify = fn (string $text): string => strtolower($slugger->slug($text)->toString());
-
-        // 1. Membres de la famille
+        // 1. Membres
         $membresData = [
-            ['prenom' => 'Papa', 'couleur' => '#2563EB', 'icone' => 'book-open', 'ordre' => 1],
-            ['prenom' => 'Maman', 'couleur' => '#DB2777', 'icone' => 'sparkles', 'ordre' => 2],
-            ['prenom' => 'Léo', 'couleur' => '#059669', 'icone' => 'rocket', 'ordre' => 3],
-            ['prenom' => 'Chloé', 'couleur' => '#D97706', 'icone' => 'star', 'ordre' => 4],
+            ['prenom' => 'Léane', 'slug' => 'leane', 'couleurBadge' => '#e11d48', 'avatarIcone' => 'sparkles', 'ordre' => 1],
+            ['prenom' => 'Ewen', 'slug' => 'ewen', 'couleurBadge' => '#7c3aed', 'avatarIcone' => 'compass', 'ordre' => 2],
+            ['prenom' => 'Edouard', 'slug' => 'edouard', 'couleurBadge' => '#ea580c', 'avatarIcone' => 'book-open', 'ordre' => 3],
+            ['prenom' => 'Diane', 'slug' => 'diane', 'couleurBadge' => '#0d9488', 'avatarIcone' => 'feather', 'ordre' => 4],
+            ['prenom' => 'Camille', 'slug' => 'camille', 'couleurBadge' => '#2563eb', 'avatarIcone' => 'flame', 'ordre' => 5],
+            ['prenom' => 'Noé', 'slug' => 'noe', 'couleurBadge' => '#c026d3', 'avatarIcone' => 'moon', 'ordre' => 6],
         ];
 
         $membres = [];
-        foreach ($membresData as $data) {
-            $membre = (new Membre())
-                ->setPrenom($data['prenom'])
-                ->setSlug($slugify($data['prenom']))
-                ->setCouleurBadge($data['couleur'])
-                ->setAvatarIcone($data['icone'])
-                ->setOrdreAffichage($data['ordre']);
+        foreach ($membresData as $m) {
+            $membre = new Membre();
+            $membre
+                ->setPrenom($m['prenom'])
+                ->setSlug($m['slug'])
+                ->setCouleurBadge($m['couleurBadge'])
+                ->setAvatarIcone($m['avatarIcone'])
+                ->setOrdreAffichage($m['ordre']);
+
             $manager->persist($membre);
-            $membres[$data['prenom']] = $membre;
+            $membres[$m['slug']] = $membre;
         }
 
         // 2. Catégories
+        $categoriesData = [
+            ['libelle' => 'Science-Fiction', 'slug' => 'science-fiction'],
+            ['libelle' => 'Fantasy', 'slug' => 'fantasy'],
+            ['libelle' => 'Littérature contemporaine', 'slug' => 'litterature-contemporaine'],
+            ['libelle' => 'Manga & BD', 'slug' => 'manga-bd'],
+            ['libelle' => 'Essai & Sciences', 'slug' => 'essai-sciences'],
+        ];
+
         $categories = [];
-        foreach (['Science-Fiction', 'Roman', 'BD / Manga', 'Fantasy', 'Jeunesse'] as $libelle) {
-            $cat = (new Categorie())
-                ->setLibelle($libelle)
-                ->setSlug($slugify($libelle));
+        foreach ($categoriesData as $c) {
+            $cat = new Categorie();
+            $cat->setLibelle($c['libelle'])->setSlug($c['slug']);
             $manager->persist($cat);
-            $categories[$libelle] = $cat;
+            $categories[$c['slug']] = $cat;
         }
 
         // 3. Éditions
+        $editionsData = [
+            ['nom' => 'Gallimard', 'slug' => 'gallimard'],
+            ['nom' => 'Pocket', 'slug' => 'pocket'],
+            ['nom' => 'Glénat', 'slug' => 'glenat'],
+            ['nom' => 'Bragelonne', 'slug' => 'bragelonne'],
+            ['nom' => 'Seuil', 'slug' => 'seuil'],
+        ];
+
         $editions = [];
-        foreach (['Gallimard', 'Folio SF', 'Glénat', 'Actes Sud', 'Pocket'] as $nom) {
-            $edition = (new Edition())
-                ->setNom($nom)
-                ->setSlug($slugify($nom));
-            $manager->persist($edition);
-            $editions[$nom] = $edition;
+        foreach ($editionsData as $e) {
+            $ed = new Edition();
+            $ed->setNom($e['nom'])->setSlug($e['slug']);
+            $manager->persist($ed);
+            $editions[$e['slug']] = $ed;
         }
 
         // 4. Auteurs
         $auteursData = [
-            'Frank Herbert' => 'Auteur américain de science-fiction, célèbre pour le cycle de Dune.',
-            'Alain Damasio' => 'Écrivain français de science-fiction et de fantasy engagée.',
-            'Eiichiro Oda' => 'Mangaka japonais, créateur de One Piece.',
-            'J.K. Rowling' => 'Romancière britannique, autrice de la saga Harry Potter.',
-            'Annie Ernaux' => 'Écrivaine française, prix Nobel de littérature 2022.',
+            ['nomComplet' => 'Frank Herbert', 'slug' => 'frank-herbert', 'bio' => 'Auteur américain majeur de science-fiction, célèbre pour le cycle de Dune.'],
+            ['nomComplet' => 'Alain Damasio', 'slug' => 'alain-damasio', 'bio' => 'Écrivain français de science-fiction et d’anticipation.'],
+            ['nomComplet' => 'Annie Ernaux', 'slug' => 'annie-ernaux', 'bio' => 'Écrivaine française, prix Nobel de littérature 2022.'],
+            ['nomComplet' => 'Eiichiro Oda', 'slug' => 'eiichiro-oda', 'bio' => 'Mangaka japonais créateur de One Piece.'],
+            ['nomComplet' => 'J. K. Rowling', 'slug' => 'jk-rowling', 'bio' => 'Romancière britannique créatrice de la saga Harry Potter.'],
+            ['nomComplet' => 'Isaac Asimov', 'slug' => 'isaac-asimov', 'bio' => 'Auteur et biochimiste, figure emblématique de la SF classique.'],
+            ['nomComplet' => 'Ursula K. Le Guin', 'slug' => 'ursula-k-le-guin', 'bio' => 'Autrice américaine de fantasy et de science-fiction humaniste.'],
         ];
 
         $auteurs = [];
-        foreach ($auteursData as $nom => $bio) {
-            $auteur = (new Auteur())
-                ->setNomComplet($nom)
-                ->setSlug($slugify($nom))
-                ->setBiographieCourte($bio);
+        foreach ($auteursData as $a) {
+            $auteur = new Auteur();
+            $auteur
+                ->setNomComplet($a['nomComplet'])
+                ->setSlug($a['slug'])
+                ->setBiographieCourte($a['bio']);
             $manager->persist($auteur);
-            $auteurs[$nom] = $auteur;
+            $auteurs[$a['slug']] = $auteur;
         }
 
-        // 5. Livres possédés (Own)
+        // 5. Livres (avec ISBN pour tester les couvertures en ligne)
         $livresData = [
-            [
-                'titre' => 'Dune',
-                'membre' => 'Papa',
-                'auteur' => 'Frank Herbert',
-                'categorie' => 'Science-Fiction',
-                'edition' => 'Pocket',
-                'annee' => 1965,
-                'isbn' => '9782266320542',
-                'resume' => 'Sur la planète désertique Arrakis, Paul Atréides doit survivre aux intrigues impériales et aux vers des sables.',
-                'note' => 'Chef-d’œuvre absolu de la SF.',
-            ],
-            [
-                'titre' => 'La Horde du Contrevent',
-                'membre' => 'Papa',
-                'auteur' => 'Alain Damasio',
-                'categorie' => 'Science-Fiction',
-                'edition' => 'Folio SF',
-                'annee' => 2004,
-                'isbn' => '9782070342266',
-                'resume' => 'Trente-quatre marcheurs remontent vers l’Extrême-Amont contre des vents perpétuels.',
-                'note' => 'Écriture incroyable.',
-            ],
-            [
-                'titre' => 'Les Années',
-                'membre' => 'Maman',
-                'auteur' => 'Annie Ernaux',
-                'categorie' => 'Roman',
-                'edition' => 'Gallimard',
-                'annee' => 2008,
-                'isbn' => '9782070779222',
-                'resume' => 'Une autobiographie collective traversant la société française de l’après-guerre à nos jours.',
-                'note' => null,
-            ],
-            [
-                'titre' => 'La Place',
-                'membre' => 'Maman',
-                'auteur' => 'Annie Ernaux',
-                'categorie' => 'Roman',
-                'edition' => 'Gallimard',
-                'annee' => 1983,
-                'isbn' => '9782070377220',
-                'resume' => 'Récit sobre et poignant sur le parcours du père de l’autrice.',
-                'note' => null,
-            ],
-            [
-                'titre' => 'One Piece - Tome 1 : À l’aube d’une grande aventure',
-                'membre' => 'Léo',
-                'auteur' => 'Eiichiro Oda',
-                'categorie' => 'BD / Manga',
-                'edition' => 'Glénat',
-                'annee' => 1997,
-                'isbn' => '9782723488525',
-                'resume' => 'Monkey D. Luffy prend la mer pour devenir le roi des pirates.',
-                'note' => 'Le début de la collection !',
-            ],
-            [
-                'titre' => 'Harry Potter à l’école des sorciers',
-                'membre' => 'Chloé',
-                'auteur' => 'J.K. Rowling',
-                'categorie' => 'Fantasy',
-                'edition' => 'Gallimard',
-                'annee' => 1997,
-                'isbn' => '9782070584628',
-                'resume' => 'Harry découvre à 11 ans qu’il est un sorcier et rejoint Poudlard.',
-                'note' => 'Relu 3 fois.',
-            ],
+            // Léane
+            ['membre' => 'leane', 'titre' => 'One Piece - Tome 1 : À l’aube d’une grande aventure', 'auteur' => 'eiichiro-oda', 'categorie' => 'manga-bd', 'edition' => 'glenat', 'isbn' => '9782723488525', 'annee' => 1997, 'note' => 'Le début de la quête.'],
+            ['membre' => 'leane', 'titre' => 'Harry Potter à l’école des sorciers', 'auteur' => 'jk-rowling', 'categorie' => 'fantasy', 'edition' => 'gallimard', 'isbn' => '9782070584628', 'annee' => 1997, 'note' => 'Relu plusieurs fois.'],
+            ['membre' => 'leane', 'titre' => 'Le Sorcier de Terremer', 'auteur' => 'ursula-k-le-guin', 'categorie' => 'fantasy', 'edition' => 'pocket', 'isbn' => '9782266253529', 'annee' => 1968, 'note' => null],
+            ['membre' => 'leane', 'titre' => 'Les Années', 'auteur' => 'annie-ernaux', 'categorie' => 'litterature-contemporaine', 'edition' => 'gallimard', 'isbn' => '9782070779222', 'annee' => 2008, 'note' => 'Très fort.'],
+
+            // Ewen
+            ['membre' => 'ewen', 'titre' => 'Dune', 'auteur' => 'frank-herbert', 'categorie' => 'science-fiction', 'edition' => 'pocket', 'isbn' => '9782266320542', 'annee' => 1965, 'note' => 'Chef-d’œuvre absolu.'],
+            ['membre' => 'ewen', 'titre' => 'La Horde du Contrevent', 'auteur' => 'alain-damasio', 'categorie' => 'science-fiction', 'edition' => 'gallimard', 'isbn' => '9782070342266', 'annee' => 2004, 'note' => 'Écriture incroyable.'],
+            ['membre' => 'ewen', 'titre' => 'Fondation', 'auteur' => 'isaac-asimov', 'categorie' => 'science-fiction', 'edition' => 'gallimard', 'isbn' => '9782070360536', 'annee' => 1951, 'note' => null],
+            ['membre' => 'ewen', 'titre' => 'Les Furtifs', 'auteur' => 'alain-damasio', 'categorie' => 'science-fiction', 'edition' => 'gallimard', 'isbn' => '9782072762512', 'annee' => 2019, 'note' => null],
+
+            // Edouard
+            ['membre' => 'edouard', 'titre' => 'La Place', 'auteur' => 'annie-ernaux', 'categorie' => 'litterature-contemporaine', 'edition' => 'gallimard', 'isbn' => '9782070377220', 'annee' => 1983, 'note' => null],
+            ['membre' => 'edouard', 'titre' => 'Fondation et Empire', 'auteur' => 'isaac-asimov', 'categorie' => 'science-fiction', 'edition' => 'gallimard', 'isbn' => '9782070360543', 'annee' => 1952, 'note' => null],
+            ['membre' => 'edouard', 'titre' => 'Le Messie de Dune', 'auteur' => 'frank-herbert', 'categorie' => 'science-fiction', 'edition' => 'pocket', 'isbn' => '9782266281140', 'annee' => 1969, 'note' => null],
+
+            // Diane
+            ['membre' => 'diane', 'titre' => 'La Main gauche de la nuit', 'auteur' => 'ursula-k-le-guin', 'categorie' => 'science-fiction', 'edition' => 'pocket', 'isbn' => '9782266183079', 'annee' => 1969, 'note' => 'À relire.'],
+            ['membre' => 'diane', 'titre' => 'Harry Potter et la Chambre des secrets', 'auteur' => 'jk-rowling', 'categorie' => 'fantasy', 'edition' => 'gallimard', 'isbn' => '9782070518470', 'annee' => 1998, 'note' => null],
         ];
 
-        foreach ($livresData as $data) {
-            $livre = (new Livre())
-                ->setTitre($data['titre'])
-                ->setMembre($membres[$data['membre']])
-                ->setAuteur($auteurs[$data['auteur']])
-                ->setCategorie($categories[$data['categorie']])
-                ->setEdition($editions[$data['edition']])
-                ->setAnneeParution($data['annee'])
-                ->setIsbn($data['isbn'])
-                ->setResume($data['resume'])
-                ->setNotePerso($data['note'])
-                ->setDateAjout(new \DateTime());
+        $offsetMinutes = 0;
+        foreach ($livresData as $item) {
+            $livre = new Livre();
+            $livre
+                ->setTitre($item['titre'])
+                ->setResume('Résumé de test pour « ' . $item['titre'] . ' ».')
+                ->setCouvertureUrl(null) // Test de résolution dynamique via ISBN
+                ->setIsbn($item['isbn'])
+                ->setAnneeParution($item['annee'])
+                ->setNotePerso($item['note'])
+                ->setDateAjout(new \DateTime('-' . $offsetMinutes . ' minutes'))
+                ->setMembre($membres[$item['membre']])
+                ->setAuteur($auteurs[$item['auteur']])
+                ->setCategorie($categories[$item['categorie']])
+                ->setEdition($editions[$item['edition']] ?? null);
+
             $manager->persist($livre);
+            $offsetMinutes += 15;
         }
 
-        // 6. Catalogue externe (permettra d'afficher les livres "No-Own" par auteur)
-        $catalogueExterneData = [
-            ['titre' => 'Dune', 'auteur' => 'Frank Herbert', 'annee' => 1965, 'isbn' => '9782266320542'],
-            ['titre' => 'Le Messie de Dune', 'auteur' => 'Frank Herbert', 'annee' => 1969, 'isbn' => '9782266320559'],
-            ['titre' => 'Les Enfants de Dune', 'auteur' => 'Frank Herbert', 'annee' => 1976, 'isbn' => '9782266320566'],
-            ['titre' => 'La Horde du Contrevent', 'auteur' => 'Alain Damasio', 'annee' => 2004, 'isbn' => '9782070342266'],
-            ['titre' => 'Les Furtifs', 'auteur' => 'Alain Damasio', 'annee' => 2019, 'isbn' => '9782072930089'],
-            ['titre' => 'La Zone du Dehors', 'auteur' => 'Alain Damasio', 'annee' => 1999, 'isbn' => '9782070462742'],
-            ['titre' => 'One Piece - Tome 1 : À l’aube d’une grande aventure', 'auteur' => 'Eiichiro Oda', 'annee' => 1997, 'isbn' => '9782723488525'],
-            ['titre' => 'One Piece - Tome 2 : Aux prises avec l’équipage de Baggy', 'auteur' => 'Eiichiro Oda', 'annee' => 1998, 'isbn' => '9782723488532'],
-            ['titre' => 'One Piece - Tome 3 : Une vérité qui blesse', 'auteur' => 'Eiichiro Oda', 'annee' => 1998, 'isbn' => '9782723488549'],
+        // 6. Quelques entrées externes pour le catalogue auteur
+        $externesData = [
+            ['auteur' => 'frank-herbert', 'titre' => 'Les Enfants de Dune', 'annee' => 1976, 'isbn' => '9782266281157', 'source' => 'openlibrary'],
+            ['auteur' => 'alain-damasio', 'titre' => 'La Zone du Dehors', 'annee' => 1999, 'isbn' => '9782070464128', 'source' => 'googlebooks'],
+            ['auteur' => 'isaac-asimov', 'titre' => 'Seconde Fondation', 'annee' => 1953, 'isbn' => '9782070360550', 'source' => 'openlibrary'],
         ];
 
-        foreach ($catalogueExterneData as $data) {
-            $ext = (new LivreCatalogueExterne())
-                ->setTitre($data['titre'])
-                ->setAuteur($auteurs[$data['auteur']])
-                ->setAnneeParution($data['annee'])
-                ->setIsbn($data['isbn'])
-                ->setSource('openlibrary')
+        foreach ($externesData as $extItem) {
+            $ext = new LivreCatalogueExterne();
+            $ext
+                ->setAuteur($auteurs[$extItem['auteur']])
+                ->setTitre($extItem['titre'])
+                ->setAnneeParution($extItem['annee'])
+                ->setIsbn($extItem['isbn'])
+                ->setCouvertureUrl(null)
+                ->setSource($extItem['source'])
                 ->setDateMajCache(new \DateTime());
+
             $manager->persist($ext);
         }
 
