@@ -63,6 +63,7 @@ class AppFixtures extends Fixture
             ['nom' => 'Glénat', 'slug' => 'glenat'],
             ['nom' => 'Bragelonne', 'slug' => 'bragelonne'],
             ['nom' => 'Seuil', 'slug' => 'seuil'],
+            ['nom' => 'Calmann-Lévy', 'slug' => 'calmann-levy'],
         ];
 
         $editions = [];
@@ -82,6 +83,7 @@ class AppFixtures extends Fixture
             ['nomComplet' => 'J. K. Rowling', 'slug' => 'jk-rowling', 'bio' => 'Romancière britannique créatrice de la saga Harry Potter.'],
             ['nomComplet' => 'Isaac Asimov', 'slug' => 'isaac-asimov', 'bio' => 'Auteur et biochimiste, figure emblématique de la SF classique.'],
             ['nomComplet' => 'Ursula K. Le Guin', 'slug' => 'ursula-k-le-guin', 'bio' => 'Autrice américaine de fantasy et de science-fiction humaniste.'],
+            ['nomComplet' => 'Guillaume Musso', 'slug' => 'guillaume-musso', 'bio' => 'Romancier français contemporain, connu pour ses romans à suspense mêlant mystère et émotion.'],
         ];
 
         $auteurs = [];
@@ -117,6 +119,9 @@ class AppFixtures extends Fixture
             // Diane
             ['membre' => 'diane', 'titre' => 'La Main gauche de la nuit', 'auteur' => 'ursula-k-le-guin', 'categorie' => 'science-fiction', 'edition' => 'pocket', 'isbn' => '9782266183079', 'annee' => 1969, 'note' => 'À relire.'],
             ['membre' => 'diane', 'titre' => 'Harry Potter et la Chambre des secrets', 'auteur' => 'jk-rowling', 'categorie' => 'fantasy', 'edition' => 'gallimard', 'isbn' => '9782070518470', 'annee' => 1998, 'note' => null],
+            ['membre' => 'diane', 'titre' => 'La Vie secrète des écrivains', 'auteur' => 'guillaume-musso', 'categorie' => 'litterature-contemporaine', 'edition' => 'calmann-levy', 'isbn' => '9782702165485', 'annee' => 2019, 'note' => 'Intrigue prenante sur une île méditerranéenne.'],
+            ['membre' => 'diane', 'titre' => 'La Jeune Fille et la Nuit', 'auteur' => 'guillaume-musso', 'categorie' => 'litterature-contemporaine', 'edition' => 'pocket', 'isbn' => '9782266292542', 'annee' => 2018, 'note' => null],
+            ['membre' => 'diane', 'titre' => 'Et après...', 'auteur' => 'guillaume-musso', 'categorie' => 'litterature-contemporaine', 'edition' => 'pocket', 'isbn' => '9782266145978', 'annee' => 2004, 'note' => 'Premier roman lu de cet auteur.'],
         ];
 
         $offsetMinutes = 0;
@@ -139,11 +144,15 @@ class AppFixtures extends Fixture
             $offsetMinutes += 15;
         }
 
-        // 6. Quelques entrées externes pour le catalogue auteur
+        // 6. Entrées externes pour le catalogue auteur (pour tester own / no-own)
         $externesData = [
             ['auteur' => 'frank-herbert', 'titre' => 'Les Enfants de Dune', 'annee' => 1976, 'isbn' => '9782266281157', 'source' => 'openlibrary'],
             ['auteur' => 'alain-damasio', 'titre' => 'La Zone du Dehors', 'annee' => 1999, 'isbn' => '9782070464128', 'source' => 'googlebooks'],
             ['auteur' => 'isaac-asimov', 'titre' => 'Seconde Fondation', 'annee' => 1953, 'isbn' => '9782070360550', 'source' => 'openlibrary'],
+            ['auteur' => 'guillaume-musso', 'titre' => 'Central Park', 'annee' => 2014, 'isbn' => '9782266253512', 'source' => 'openlibrary'],
+            ['auteur' => 'guillaume-musso', 'titre' => 'L’Inconnue de la Seine', 'annee' => 2021, 'isbn' => '9782702183670', 'source' => 'openlibrary'],
+            ['auteur' => 'guillaume-musso', 'titre' => 'Angélique', 'annee' => 2022, 'isbn' => '9782702183687', 'source' => 'openlibrary'],
+            ['auteur' => 'guillaume-musso', 'titre' => 'Un appartement à Paris', 'annee' => 2017, 'isbn' => '9782266284516', 'source' => 'openlibrary'],
         ];
 
         foreach ($externesData as $extItem) {
