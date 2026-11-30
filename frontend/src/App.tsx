@@ -39,6 +39,8 @@ const FILTRES_VIDES: FiltresActifs = {
   edition: "",
 };
 
+type FilterKey = "auteur" | "categorie" | "edition";
+
 interface OptionFiltre {
   slug: string;
   label: string;
@@ -55,54 +57,58 @@ function getCapsuleOpacityClass(distanceFromFocus: number): string {
 }
 
 interface FilterCapsuleDropdownProps {
+  filterKey: FilterKey;
   label: string;
   emptyLabel: string;
   icon: typeof User;
   options: OptionFiltre[];
   selectedSlug: string;
+  isOpen: boolean;
+  onToggleOpen: (key: FilterKey | null) => void;
   onChange: (slug: string) => void;
 }
 
 function FilterCapsuleDropdown({
+  filterKey,
   label,
   emptyLabel,
   icon: Icon,
   options,
   selectedSlug,
+  isOpen,
+  onToggleOpen,
   onChange,
 }: FilterCapsuleDropdownProps) {
-  const [isOpen, setIsOpen] = useState(false);
-
   const selectedOption = options.find((opt) => opt.slug === selectedSlug) ?? null;
   const isActive = Boolean(selectedOption);
 
   const handleTriggerClick = () => {
     if (isActive) {
       onChange("");
-      setIsOpen(false);
+      onToggleOpen(null);
       return;
     }
-    setIsOpen((prev) => !prev);
+    onToggleOpen(isOpen ? null : filterKey);
   };
 
   return (
     <div
       onMouseEnter={() => {
         if (window.matchMedia("(hover: hover)").matches) {
-          setIsOpen(true);
+          onToggleOpen(filterKey);
         }
       }}
       onMouseLeave={() => {
         if (window.matchMedia("(hover: hover)").matches) {
-          setIsOpen(false);
+          onToggleOpen(null);
         }
       }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
-          setIsOpen(false);
+          onToggleOpen(null);
         }
       }}
-      className="relative z-30"
+      className={cn("relative", isOpen ? "z-50" : "z-10")}
     >
       <button
         type="button"
@@ -135,20 +141,20 @@ function FilterCapsuleDropdown({
         role="listbox"
         aria-label={`Filtrer par ${label.toLowerCase()}`}
         className={cn(
-          "absolute left-0 top-full z-40 mt-2 w-60 max-w-[85vw] origin-top rounded-2xl border border-border bg-card p-1.5 shadow-xl transition-all duration-200 ease-out",
+          "absolute left-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-3rem)] origin-top rounded-2xl border border-border bg-popover p-1.5 shadow-2xl transition-all duration-200 ease-out",
           isOpen
             ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
             : "pointer-events-none -translate-y-2 scale-95 opacity-0",
         )}
       >
-        <div className="max-h-64 overflow-y-auto flex flex-col gap-0.5">
+        <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
           <button
             type="button"
             role="option"
             aria-selected={selectedSlug === ""}
             onClick={() => {
               onChange("");
-              setIsOpen(false);
+              onToggleOpen(null);
             }}
             className={cn(
               "flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition-colors",
@@ -178,7 +184,7 @@ function FilterCapsuleDropdown({
                   aria-selected={isSelected}
                   onClick={() => {
                     onChange(opt.slug);
-                    setIsOpen(false);
+                    onToggleOpen(null);
                   }}
                   className={cn(
                     "flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition-colors",
@@ -339,6 +345,7 @@ export function App() {
     getStoredMemberSlug() ? "library" : "home",
   );
   const [openSwitcher, setOpenSwitcher] = useState(false);
+  const [openFilter, setOpenFilter] = useState<FilterKey | null>(null);
 
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 640 : false,
@@ -386,6 +393,7 @@ export function App() {
     setStoredMemberSlug(slug);
     setActiveSlug(slug);
     setOpenSwitcher(false);
+    setOpenFilter(null);
     setScreen("library");
   };
 
@@ -393,6 +401,7 @@ export function App() {
     if (screen !== "library" || !activeSlug) return;
 
     setFiltres(FILTRES_VIDES);
+    setOpenFilter(null);
     fetchLivresMembre(activeSlug)
       .then((listeComplete) => {
         setAllLivres(listeComplete);
@@ -458,6 +467,7 @@ export function App() {
 
   const reinitialiserFiltres = () => {
     setFiltres(FILTRES_VIDES);
+    setOpenFilter(null);
   };
 
   const activeMembre = membres.find((m) => m.slug === activeSlug) ?? null;
@@ -472,7 +482,10 @@ export function App() {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => setScreen("home")}
+            onClick={() => {
+              setOpenFilter(null);
+              setScreen("home");
+            }}
             className="cursor-pointer text-left"
           >
             <p className="text-xs font-medium uppercase tracking-wider text-on-hero-muted">
@@ -610,29 +623,38 @@ export function App() {
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   <FilterCapsuleDropdown
+                    filterKey="auteur"
                     label="Auteur"
                     emptyLabel="Tous auteurs"
                     icon={User}
                     options={optionsFiltres.auteurs}
                     selectedSlug={filtres.auteur}
+                    isOpen={openFilter === "auteur"}
+                    onToggleOpen={setOpenFilter}
                     onChange={(slug) => setFiltres((prev) => ({ ...prev, auteur: slug }))}
                   />
 
                   <FilterCapsuleDropdown
+                    filterKey="categorie"
                     label="Catégorie"
                     emptyLabel="Toutes catégories"
                     icon={Tag}
                     options={optionsFiltres.categories}
                     selectedSlug={filtres.categorie}
+                    isOpen={openFilter === "categorie"}
+                    onToggleOpen={setOpenFilter}
                     onChange={(slug) => setFiltres((prev) => ({ ...prev, categorie: slug }))}
                   />
 
                   <FilterCapsuleDropdown
+                    filterKey="edition"
                     label="Édition"
                     emptyLabel="Toutes éditions"
                     icon={Building2}
                     options={optionsFiltres.editions}
                     selectedSlug={filtres.edition}
+                    isOpen={openFilter === "edition"}
+                    onToggleOpen={setOpenFilter}
                     onChange={(slug) => setFiltres((prev) => ({ ...prev, edition: slug }))}
                   />
 
