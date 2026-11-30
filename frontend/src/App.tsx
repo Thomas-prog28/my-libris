@@ -1,5 +1,23 @@
-import { useEffect, useMemo, useRef, useState, type TouchEvent, type WheelEvent } from "react";
-import { ArrowRight, ChevronDown, ChevronLeft, RotateCcw, Search } from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type TouchEvent,
+  type WheelEvent,
+} from "react";
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  RotateCcw,
+  Search,
+  Tag,
+  User,
+  X,
+} from "lucide-react";
 import { BookCard } from "./components/BookCard";
 import {
   fetchLivresMembre,
@@ -21,6 +39,11 @@ const FILTRES_VIDES: FiltresActifs = {
   edition: "",
 };
 
+interface OptionFiltre {
+  slug: string;
+  label: string;
+}
+
 function getInitial(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
@@ -29,6 +52,153 @@ function getCapsuleOpacityClass(distanceFromFocus: number): string {
   if (distanceFromFocus === 0) return "opacity-100 scale-100";
   if (distanceFromFocus === 1) return "opacity-45 scale-[0.98] hover:opacity-85";
   return "opacity-20 scale-[0.96] hover:opacity-80";
+}
+
+interface FilterCapsuleDropdownProps {
+  label: string;
+  emptyLabel: string;
+  icon: typeof User;
+  options: OptionFiltre[];
+  selectedSlug: string;
+  onChange: (slug: string) => void;
+}
+
+function FilterCapsuleDropdown({
+  label,
+  emptyLabel,
+  icon: Icon,
+  options,
+  selectedSlug,
+  onChange,
+}: FilterCapsuleDropdownProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const selectedOption = options.find((opt) => opt.slug === selectedSlug) ?? null;
+  const isActive = Boolean(selectedOption);
+
+  const handleTriggerClick = () => {
+    if (isActive) {
+      onChange("");
+      setIsOpen(false);
+      return;
+    }
+    setIsOpen((prev) => !prev);
+  };
+
+  return (
+    <div
+      onMouseEnter={() => {
+        if (window.matchMedia("(hover: hover)").matches) {
+          setIsOpen(true);
+        }
+      }}
+      onMouseLeave={() => {
+        if (window.matchMedia("(hover: hover)").matches) {
+          setIsOpen(false);
+        }
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          setIsOpen(false);
+        }
+      }}
+      className="relative z-30"
+    >
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        onClick={handleTriggerClick}
+        className={cn(
+          "inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200",
+          isActive
+            ? "psyche-capsule-active border-transparent text-white"
+            : "psyche-capsule-idle border-border/80 text-foreground hover:border-primary/40",
+        )}
+      >
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>{selectedOption ? selectedOption.label : label}</span>
+        {isActive ? (
+          <X className="ml-0.5 h-3.5 w-3.5 shrink-0 opacity-90" aria-hidden="true" />
+        ) : (
+          <ChevronDown
+            className={cn(
+              "h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200",
+              isOpen && "rotate-180 opacity-100",
+            )}
+            aria-hidden="true"
+          />
+        )}
+      </button>
+
+      <div
+        role="listbox"
+        aria-label={`Filtrer par ${label.toLowerCase()}`}
+        className={cn(
+          "absolute left-0 top-full z-40 mt-2 w-60 max-w-[85vw] origin-top rounded-2xl border border-border bg-card p-1.5 shadow-xl transition-all duration-200 ease-out",
+          isOpen
+            ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
+            : "pointer-events-none -translate-y-2 scale-95 opacity-0",
+        )}
+      >
+        <div className="max-h-64 overflow-y-auto flex flex-col gap-0.5">
+          <button
+            type="button"
+            role="option"
+            aria-selected={selectedSlug === ""}
+            onClick={() => {
+              onChange("");
+              setIsOpen(false);
+            }}
+            className={cn(
+              "flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition-colors",
+              selectedSlug === ""
+                ? "bg-accent font-medium text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <span>{emptyLabel}</span>
+            {selectedSlug === "" ? (
+              <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            ) : null}
+          </button>
+
+          {options.length === 0 ? (
+            <p className="px-3 py-2 text-xs text-muted-foreground">
+              Aucune option disponible
+            </p>
+          ) : (
+            options.map((opt) => {
+              const isSelected = opt.slug === selectedSlug;
+              return (
+                <button
+                  key={opt.slug}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    onChange(opt.slug);
+                    setIsOpen(false);
+                  }}
+                  className={cn(
+                    "flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition-colors",
+                    isSelected
+                      ? "bg-accent font-semibold text-primary"
+                      : "text-foreground hover:bg-muted",
+                  )}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {isSelected ? (
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  ) : null}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 interface MemberCapsulePickerProps {
@@ -425,8 +595,8 @@ export function App() {
                 </p>
               </div>
 
-              <div className="mb-6 grid gap-3 rounded-xl border border-border/80 bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
-                <label className="relative block sm:col-span-2 lg:col-span-2">
+              <div className="relative z-20 mb-6 flex flex-col gap-3.5 rounded-xl border border-border/80 bg-card p-4">
+                <label className="relative block">
                   <span className="sr-only">Rechercher un titre ou un auteur</span>
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <input
@@ -438,57 +608,43 @@ export function App() {
                   />
                 </label>
 
-                <select
-                  aria-label="Filtrer par catégorie"
-                  value={filtres.categorie}
-                  onChange={(e) => setFiltres((prev) => ({ ...prev, categorie: e.target.value }))}
-                  className="h-9 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none"
-                >
-                  <option value="">Toutes catégories</option>
-                  {optionsFiltres.categories.map((cat) => (
-                    <option key={cat.slug} value={cat.slug}>
-                      {cat.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <FilterCapsuleDropdown
+                    label="Auteur"
+                    emptyLabel="Tous auteurs"
+                    icon={User}
+                    options={optionsFiltres.auteurs}
+                    selectedSlug={filtres.auteur}
+                    onChange={(slug) => setFiltres((prev) => ({ ...prev, auteur: slug }))}
+                  />
 
-                <select
-                  aria-label="Filtrer par auteur"
-                  value={filtres.auteur}
-                  onChange={(e) => setFiltres((prev) => ({ ...prev, auteur: e.target.value }))}
-                  className="h-9 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none"
-                >
-                  <option value="">Tous auteurs</option>
-                  {optionsFiltres.auteurs.map((aut) => (
-                    <option key={aut.slug} value={aut.slug}>
-                      {aut.label}
-                    </option>
-                  ))}
-                </select>
+                  <FilterCapsuleDropdown
+                    label="Catégorie"
+                    emptyLabel="Toutes catégories"
+                    icon={Tag}
+                    options={optionsFiltres.categories}
+                    selectedSlug={filtres.categorie}
+                    onChange={(slug) => setFiltres((prev) => ({ ...prev, categorie: slug }))}
+                  />
 
-                <div className="flex items-center gap-2">
-                  <select
-                    aria-label="Filtrer par édition"
-                    value={filtres.edition}
-                    onChange={(e) => setFiltres((prev) => ({ ...prev, edition: e.target.value }))}
-                    className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none"
-                  >
-                    <option value="">Toutes éditions</option>
-                    {optionsFiltres.editions.map((ed) => (
-                      <option key={ed.slug} value={ed.slug}>
-                        {ed.label}
-                      </option>
-                    ))}
-                  </select>
+                  <FilterCapsuleDropdown
+                    label="Édition"
+                    emptyLabel="Toutes éditions"
+                    icon={Building2}
+                    options={optionsFiltres.editions}
+                    selectedSlug={filtres.edition}
+                    onChange={(slug) => setFiltres((prev) => ({ ...prev, edition: slug }))}
+                  />
 
                   {aDesFiltresActifs && (
                     <button
                       type="button"
                       onClick={reinitialiserFiltres}
                       title="Réinitialiser les filtres"
-                      className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-input bg-background px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
                     >
-                      <RotateCcw className="h-4 w-4" />
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Réinitialiser</span>
                     </button>
                   )}
                 </div>
@@ -513,7 +669,7 @@ export function App() {
                   )}
                 </div>
               ) : (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="relative z-10 grid gap-4 md:grid-cols-2">
                   {livres.map((livre, index) => (
                     <BookCard
                       key={livre.id}

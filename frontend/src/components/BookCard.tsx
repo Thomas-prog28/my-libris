@@ -79,7 +79,12 @@ export function BookCard({
                 </p>
 
                 <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className="rounded-full bg-bookmark-soft px-2.5 py-1 text-xs font-medium text-pop">
+                    <span
+                        className={cn(
+                            "inline-flex items-center rounded-full genre-pill px-3 py-1 text-xs font-medium]",
+                            isMissing && "opacity-80",
+                        )}
+                    >
                         {category}
                     </span>
 
