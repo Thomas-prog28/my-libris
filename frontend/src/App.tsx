@@ -1,26 +1,20 @@
+import { useEffect, useMemo, useState } from "react";
 import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type TouchEvent,
-  type WheelEvent,
-} from "react";
-import {
-  ArrowRight,
-  BookOpen,
   Building2,
-  Check,
   ChevronDown,
   ChevronLeft,
-  LayoutList,
   RotateCcw,
   Search,
   Tag,
   User,
-  X,
 } from "lucide-react";
 import { BookCard, type BookDisplayMode } from "./components/BookCard";
+import { DisplayModeToggle } from "./components/DisplayModeToggle";
+import {
+  FilterCapsuleDropdown,
+  type FilterCapsuleKey,
+} from "./components/FilterCapsuleDropdown";
+import { MemberCapsulePicker } from "./components/MemberCapsulePicker";
 import {
   fetchLivresMembre,
   type FiltresActifs,
@@ -43,13 +37,6 @@ const FILTRES_VIDES: FiltresActifs = {
 
 const DISPLAY_MODE_STORAGE_KEY = "my-libris-display-mode";
 
-type FilterKey = "auteur" | "categorie" | "edition";
-
-interface OptionFiltre {
-  slug: string;
-  label: string;
-}
-
 function getStoredDisplayMode(): BookDisplayMode {
   if (typeof window === "undefined") return "vignettes";
   const stored = window.localStorage.getItem(DISPLAY_MODE_STORAGE_KEY);
@@ -60,293 +47,6 @@ function getInitial(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
 
-function getCapsuleOpacityClass(distanceFromFocus: number): string {
-  if (distanceFromFocus === 0) return "opacity-100 scale-100";
-  if (distanceFromFocus === 1) return "opacity-45 scale-[0.98] hover:opacity-85";
-  return "opacity-20 scale-[0.96] hover:opacity-80";
-}
-
-interface FilterCapsuleDropdownProps {
-  filterKey: FilterKey;
-  label: string;
-  emptyLabel: string;
-  icon: typeof User;
-  options: OptionFiltre[];
-  selectedSlug: string;
-  isOpen: boolean;
-  onToggleOpen: (key: FilterKey | null) => void;
-  onChange: (slug: string) => void;
-}
-
-function FilterCapsuleDropdown({
-  filterKey,
-  label,
-  emptyLabel,
-  icon: Icon,
-  options,
-  selectedSlug,
-  isOpen,
-  onToggleOpen,
-  onChange,
-}: FilterCapsuleDropdownProps) {
-  const selectedOption = options.find((opt) => opt.slug === selectedSlug) ?? null;
-  const isActive = Boolean(selectedOption);
-
-  const handleTriggerClick = () => {
-    if (isActive) {
-      onChange("");
-      onToggleOpen(null);
-      return;
-    }
-    onToggleOpen(isOpen ? null : filterKey);
-  };
-
-  return (
-    <div
-      onMouseEnter={() => {
-        if (window.matchMedia("(hover: hover)").matches) {
-          onToggleOpen(filterKey);
-        }
-      }}
-      onMouseLeave={() => {
-        if (window.matchMedia("(hover: hover)").matches) {
-          onToggleOpen(null);
-        }
-      }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) {
-          onToggleOpen(null);
-        }
-      }}
-      className={cn("relative", isOpen ? "z-50" : "z-10")}
-    >
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-        onClick={handleTriggerClick}
-        className={cn(
-          "inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200",
-          isActive
-            ? "psyche-capsule-active border-transparent text-white"
-            : "psyche-capsule-idle border-border/80 text-foreground hover:border-primary/40",
-        )}
-      >
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{selectedOption ? selectedOption.label : label}</span>
-        {isActive ? (
-          <X className="ml-0.5 h-3.5 w-3.5 shrink-0 opacity-90" aria-hidden="true" />
-        ) : (
-          <ChevronDown
-            className={cn(
-              "h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200",
-              isOpen && "rotate-180 opacity-100",
-            )}
-            aria-hidden="true"
-          />
-        )}
-      </button>
-
-      <div
-        role="listbox"
-        aria-label={`Filtrer par ${label.toLowerCase()}`}
-        className={cn(
-          "absolute left-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-3rem)] origin-top rounded-2xl border border-border bg-popover p-1.5 shadow-2xl transition-all duration-200 ease-out",
-          isOpen
-            ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none -translate-y-2 scale-95 opacity-0",
-        )}
-      >
-        <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
-          <button
-            type="button"
-            role="option"
-            aria-selected={selectedSlug === ""}
-            onClick={() => {
-              onChange("");
-              onToggleOpen(null);
-            }}
-            className={cn(
-              "flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition-colors",
-              selectedSlug === ""
-                ? "bg-accent font-medium text-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <span>{emptyLabel}</span>
-            {selectedSlug === "" ? (
-              <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            ) : null}
-          </button>
-
-          {options.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-muted-foreground">
-              Aucune option disponible
-            </p>
-          ) : (
-            options.map((opt) => {
-              const isSelected = opt.slug === selectedSlug;
-              return (
-                <button
-                  key={opt.slug}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => {
-                    onChange(opt.slug);
-                    onToggleOpen(null);
-                  }}
-                  className={cn(
-                    "flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition-colors",
-                    isSelected
-                      ? "bg-accent font-semibold text-primary"
-                      : "text-foreground hover:bg-muted",
-                  )}
-                >
-                  <span className="truncate">{opt.label}</span>
-                  {isSelected ? (
-                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                  ) : null}
-                </button>
-              );
-            })
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface MemberCapsulePickerProps {
-  membres: Membre[];
-  onSelectMembre: (slug: string) => void;
-}
-
-function MemberCapsulePicker({ membres, onSelectMembre }: MemberCapsulePickerProps) {
-  const [focusIndex, setFocusIndex] = useState(0);
-  const wheelLockRef = useRef(0);
-  const touchStartYRef = useRef<number | null>(null);
-
-  const stepIndex = (delta: number) => {
-    if (membres.length <= 1) return;
-    setFocusIndex((prev) => {
-      const next = prev + delta;
-      if (next < 0) return 0;
-      if (next >= membres.length) return membres.length - 1;
-      return next;
-    });
-  };
-
-  const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
-    if (membres.length <= 1) return;
-
-    const now = Date.now();
-    if (now - wheelLockRef.current < 160) return;
-    if (Math.abs(e.deltaY) < 8) return;
-
-    wheelLockRef.current = now;
-    stepIndex(e.deltaY > 0 ? 1 : -1);
-  };
-
-  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
-    touchStartYRef.current = e.touches[0]?.clientY ?? null;
-  };
-
-  const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
-    if (touchStartYRef.current === null || membres.length <= 1) return;
-    const currentY = e.touches[0]?.clientY;
-    if (currentY === undefined) return;
-
-    const diff = touchStartYRef.current - currentY;
-    if (Math.abs(diff) > 36) {
-      stepIndex(diff > 0 ? 1 : -1);
-      touchStartYRef.current = currentY;
-    }
-  };
-
-  const handleTouchEnd = () => {
-    touchStartYRef.current = null;
-  };
-
-  if (membres.length === 0) {
-    return (
-      <p className="text-center text-sm text-muted-foreground">
-        Aucun profil disponible en base.
-      </p>
-    );
-  }
-
-  const windowSize = Math.min(3, membres.length);
-  const startIndex =
-    membres.length <= 3
-      ? 0
-      : Math.max(0, Math.min(focusIndex - 1, membres.length - windowSize));
-  const visibleEntries = membres
-    .slice(startIndex, startIndex + windowSize)
-    .map((membre, offset) => ({
-      membre,
-      realIndex: startIndex + offset,
-    }));
-
-  return (
-    <div
-      onWheel={handleWheel}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      role="listbox"
-      aria-label="Choisir un profil utilisateur"
-      className="mx-auto flex w-full max-w-xl select-none flex-col gap-4 py-2"
-    >
-      {visibleEntries.map(({ membre, realIndex }) => {
-        const distance = Math.abs(realIndex - focusIndex);
-        const isFocused = realIndex === focusIndex;
-
-        return (
-          <button
-            key={membre.id}
-            type="button"
-            role="option"
-            aria-selected={isFocused}
-            onMouseEnter={() => setFocusIndex(realIndex)}
-            onClick={() => onSelectMembre(membre.slug)}
-            className={cn(
-              "group flex w-full cursor-pointer items-center justify-between gap-4 rounded-full px-7 py-4 text-left transition-all duration-300 ease-out",
-              isFocused
-                ? "psyche-capsule-active text-white"
-                : "psyche-capsule-idle text-foreground",
-              getCapsuleOpacityClass(distance),
-            )}
-          >
-            <span className="flex min-w-0 items-center gap-4">
-              <span
-                className={cn(
-                  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-extrabold shadow-md",
-                  isFocused
-                    ? "bg-white/20 text-white backdrop-blur-xs"
-                    : "bg-primary text-primary-foreground",
-                )}
-              >
-                {getInitial(membre.prenom)}
-              </span>
-              <span className="truncate font-psyche text-xl font-bold tracking-wide sm:text-2xl">
-                {membre.prenom}
-              </span>
-            </span>
-
-            <ArrowRight
-              className={cn(
-                "h-5 w-5 shrink-0 transition-transform duration-200 group-hover:translate-x-1",
-                isFocused ? "text-white" : "text-primary",
-              )}
-            />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function App() {
   const [membres, setMembres] = useState<Membre[]>([]);
   const [loadingMembres, setLoadingMembres] = useState(true);
@@ -355,7 +55,7 @@ export function App() {
     getStoredMemberSlug() ? "library" : "home",
   );
   const [openSwitcher, setOpenSwitcher] = useState(false);
-  const [openFilter, setOpenFilter] = useState<FilterKey | null>(null);
+  const [openFilter, setOpenFilter] = useState<FilterCapsuleKey | null>(null);
   const [displayMode, setDisplayMode] = useState<BookDisplayMode>(() =>
     getStoredDisplayMode(),
   );
@@ -629,41 +329,10 @@ export function App() {
                   </p>
                 </div>
 
-                <div
-                  role="group"
-                  aria-label="Mode d'affichage des livres"
-                  className="inline-flex items-center rounded-full border border-border/80 bg-card p-1 shadow-xs"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={displayMode === "vignettes"}
-                    onClick={() => handleChangeDisplayMode("vignettes")}
-                    className={cn(
-                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200",
-                      displayMode === "vignettes"
-                        ? "psyche-capsule-active text-white shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Vignettes</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-pressed={displayMode === "miniatures"}
-                    onClick={() => handleChangeDisplayMode("miniatures")}
-                    className={cn(
-                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200",
-                      displayMode === "miniatures"
-                        ? "psyche-capsule-active text-white shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <LayoutList className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Miniatures</span>
-                  </button>
-                </div>
+                <DisplayModeToggle
+                  value={displayMode}
+                  onChange={handleChangeDisplayMode}
+                />
               </div>
 
               <div className="relative z-20 mb-6 flex flex-col gap-3.5 rounded-xl border border-border/80 bg-card p-4">
