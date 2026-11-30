@@ -6,9 +6,11 @@ use App\Entity\Auteur;
 use App\Entity\Livre;
 use App\Entity\LivreCatalogueExterne;
 use App\Entity\Membre;
+use App\Repository\AuteurRepository;
 use App\Repository\LivreCatalogueExterneRepository;
 use App\Repository\LivreRepository;
 use App\Repository\MembreRepository;
+use Doctrine\ORM\EntityManagerInterface;
 use Psr\Cache\CacheItemInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -24,6 +26,7 @@ final class ApiController extends AbstractController
     public function __construct(
         private readonly HttpClientInterface $httpClient,
         private readonly CacheInterface $cache,
+        private readonly EntityManagerInterface $entityManager,
     ) {}
 
     private function fetchGoogleBooksCoverUrl(string $isbn): ?string
@@ -60,30 +63,9 @@ final class ApiController extends AbstractController
                     return null;
                 }
 
-                // Force HTTPS et retire l'effet de courbure/bordure si présent
                 return preg_replace('/^http:/i', 'https:', trim($cover));
             } catch (\Throwable) {
                 return null;
-            }
-        });
-    }
-
-    private function hasOpenLibraryCover(string $isbn): bool
-    {
-        $cacheKey = 'openlibrary_cover_exists_' . $isbn;
-
-        return $this->cache->get($cacheKey, function (CacheItemInterface $item) use ($isbn): bool {
-            $item->expiresAfter(60 * 60 * 24 * 30); // 30 jours
-
-            try {
-                $url = sprintf('https://covers.openlibrary.org/b/isbn/%s-L.jpg?default=false', $isbn);
-                $response = $this->httpClient->request('HEAD', $url, [
-                    'timeout' => 2.0,
-                ]);
-
-                return $response->getStatusCode() === 200;
-            } catch (\Throwable) {
-                return false;
             }
         });
     }
@@ -99,13 +81,11 @@ final class ApiController extends AbstractController
             if (is_string($cleanIsbn) && $cleanIsbn !== '') {
                 $isbnNormalized = strtoupper($cleanIsbn);
 
-                // 1. Google Books (avec cache 30 jours)
                 $googleCover = $this->fetchGoogleBooksCoverUrl($isbnNormalized);
                 if ($googleCover !== null) {
                     return $googleCover;
                 }
 
-                // 2. Open Library en direct (sans HEAD bloquant côté serveur)
                 return sprintf(
                     'https://covers.openlibrary.org/b/isbn/%s-L.jpg?default=false',
                     $isbnNormalized
@@ -114,6 +94,190 @@ final class ApiController extends AbstractController
         }
 
         return null;
+    }
+
+    private function normalizeTitle(string $titre): string
+    {
+        $lower = mb_strtolower(trim($titre), 'UTF-8');
+        $cleaned = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $lower) ?? $lower;
+
+        return preg_replace('/\s+/u', ' ', trim($cleaned)) ?? trim($cleaned);
+    }
+
+    /**
+     * @return array<int, array{titre: string, annee: ?int, isbn: ?string, couvertureUrl: ?string}>
+     */
+    private function fetchOpenLibraryBooksForAuthor(Auteur $auteur): array
+    {
+        $nomComplet = trim((string) $auteur->getNomComplet());
+        if ($nomComplet === '') {
+            return [];
+        }
+
+        try {
+            $response = $this->httpClient->request(
+                'GET',
+                'https://openlibrary.org/search.json',
+                [
+                    'query' => [
+                        'author' => $nomComplet,
+                        'limit' => 25,
+                    ],
+                    'timeout' => 4.0,
+                ]
+            );
+
+            if ($response->getStatusCode() !== 200) {
+                return [];
+            }
+
+            $data = $response->toArray(false);
+            $docs = $data['docs'] ?? [];
+            if (!is_array($docs)) {
+                return [];
+            }
+
+            $items = [];
+            foreach ($docs as $doc) {
+                if (!is_array($doc) || empty($doc['title']) || !is_string($doc['title'])) {
+                    continue;
+                }
+
+                $isbn = null;
+                if (!empty($doc['isbn']) && is_array($doc['isbn'])) {
+                    foreach ($doc['isbn'] as $candidate) {
+                        if (is_string($candidate) && preg_match('/^(97[89])?\d{9}[\dX]$/i', $candidate)) {
+                            $isbn = strtoupper($candidate);
+                            break;
+                        }
+                    }
+                }
+
+                $annee = isset($doc['first_publish_year']) && is_int($doc['first_publish_year'])
+                    ? $doc['first_publish_year']
+                    : null;
+
+                $couvertureUrl = null;
+                if ($isbn !== null) {
+                    $couvertureUrl = sprintf('https://covers.openlibrary.org/b/isbn/%s-M.jpg', $isbn);
+                } elseif (!empty($doc['cover_i']) && is_int($doc['cover_i'])) {
+                    $couvertureUrl = sprintf('https://covers.openlibrary.org/b/id/%d-M.jpg', $doc['cover_i']);
+                }
+
+                $items[] = [
+                    'titre' => trim($doc['title']),
+                    'annee' => $annee,
+                    'isbn' => $isbn,
+                    'couvertureUrl' => $couvertureUrl,
+                ];
+            }
+
+            return $items;
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Synchronise les livres externes d'un auteur en base si le cache est absent ou périmé (> 7 jours),
+     * puis retourne les entrées non possédées par le membre.
+     *
+     * @param Livre[] $livresPossedesAuteur
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildNoOwnBooks(
+        Auteur $auteur,
+        array $livresPossedesAuteur,
+        LivreCatalogueExterneRepository $catalogueExterneRepository,
+    ): array {
+        /** @var LivreCatalogueExterne[] $entreesExternes */
+        $entreesExternes = $catalogueExterneRepository->findBy(
+            ['auteur' => $auteur],
+            ['anneeParution' => 'ASC', 'titre' => 'ASC']
+        );
+
+        $cacheExpire = true;
+        $limiteFraicheur = new \DateTime('-7 days');
+        foreach ($entreesExternes as $ext) {
+            if ($ext->getDateMajCache() !== null && $ext->getDateMajCache() >= $limiteFraicheur) {
+                $cacheExpire = false;
+                break;
+            }
+        }
+
+        if (count($entreesExternes) === 0 || $cacheExpire) {
+            $fetched = $this->fetchOpenLibraryBooksForAuthor($auteur);
+            $byTitle = [];
+            foreach ($entreesExternes as $ext) {
+                $byTitle[$this->normalizeTitle((string) $ext->getTitre())] = $ext;
+            }
+
+            $persisted = false;
+            foreach ($fetched as $item) {
+                $normTitle = $this->normalizeTitle($item['titre']);
+                if ($normTitle === '' || isset($byTitle[$normTitle])) {
+                    continue;
+                }
+
+                $ext = new LivreCatalogueExterne();
+                $ext
+                    ->setAuteur($auteur)
+                    ->setTitre($item['titre'])
+                    ->setAnneeParution($item['annee'])
+                    ->setIsbn($item['isbn'])
+                    ->setCouvertureUrl($item['couvertureUrl'])
+                    ->setSource('openlibrary')
+                    ->setDateMajCache(new \DateTime());
+
+                $this->entityManager->persist($ext);
+                $entreesExternes[] = $ext;
+                $byTitle[$normTitle] = $ext;
+                $persisted = true;
+            }
+
+            if ($persisted) {
+                $this->entityManager->flush();
+            }
+        }
+
+        $possedesTitres = [];
+        $possedesIsbns = [];
+        foreach ($livresPossedesAuteur as $livre) {
+            $possedesTitres[$this->normalizeTitle((string) $livre->getTitre())] = true;
+            if ($livre->getIsbn()) {
+                $possedesIsbns[strtoupper(trim($livre->getIsbn()))] = true;
+            }
+        }
+
+        $noOwn = [];
+        foreach ($entreesExternes as $ext) {
+            $normTitle = $this->normalizeTitle((string) $ext->getTitre());
+            if ($normTitle !== '' && isset($possedesTitres[$normTitle])) {
+                continue;
+            }
+
+            $cleanIsbn = $ext->getIsbn() ? strtoupper(trim($ext->getIsbn())) : null;
+            if ($cleanIsbn !== null && isset($possedesIsbns[$cleanIsbn])) {
+                continue;
+            }
+
+            $noOwn[] = [
+                'id' => $ext->getId(),
+                'titre' => $ext->getTitre(),
+                'anneeParution' => $ext->getAnneeParution(),
+                'isbn' => $ext->getIsbn(),
+                'couvertureUrl' => $this->resolveCouvertureUrl($ext->getCouvertureUrl(), $ext->getIsbn()),
+                'source' => $ext->getSource(),
+                'auteur' => [
+                    'id' => $auteur->getId(),
+                    'nomComplet' => $auteur->getNomComplet(),
+                    'slug' => $auteur->getSlug(),
+                ],
+                'statut' => 'no-own',
+            ];
+        }
+
+        return $noOwn;
     }
 
     #[Route('/membres', name: 'membres_index', methods: ['GET'])]
@@ -139,6 +303,8 @@ final class ApiController extends AbstractController
         #[MapEntity(mapping: ['slug' => 'slug'])] Membre $membre,
         Request $request,
         LivreRepository $livreRepository,
+        AuteurRepository $auteurRepository,
+        LivreCatalogueExterneRepository $catalogueExterneRepository,
     ): JsonResponse {
         $categorieSlug = $request->query->getString('categorie');
         $auteurSlug = $request->query->getString('auteur');
@@ -188,6 +354,7 @@ final class ApiController extends AbstractController
                 'anneeParution' => $livre->getAnneeParution(),
                 'notePerso' => $livre->getNotePerso(),
                 'dateAjout' => $livre->getDateAjout()?->format(\DateTimeInterface::ATOM),
+                'statut' => 'own',
                 'auteur' => [
                     'id' => $livre->getAuteur()?->getId(),
                     'nomComplet' => $livre->getAuteur()?->getNomComplet(),
@@ -206,6 +373,23 @@ final class ApiController extends AbstractController
             ];
         }
 
+        $livresNonPossedes = [];
+        if ($auteurSlug !== '') {
+            $auteur = $auteurRepository->findOneBy(['slug' => $auteurSlug]);
+            if ($auteur instanceof Auteur) {
+                /** @var Livre[] $tousPossedesAuteur */
+                $tousPossedesAuteur = $livreRepository->findBy([
+                    'membre' => $membre,
+                    'auteur' => $auteur,
+                ]);
+                $livresNonPossedes = $this->buildNoOwnBooks(
+                    $auteur,
+                    $tousPossedesAuteur,
+                    $catalogueExterneRepository,
+                );
+            }
+        }
+
         return $this->json([
             'membre' => [
                 'id' => $membre->getId(),
@@ -215,6 +399,7 @@ final class ApiController extends AbstractController
                 'avatarIcone' => $membre->getAvatarIcone(),
             ],
             'livres' => $livresData,
+            'livresNonPossedes' => $livresNonPossedes,
         ]);
     }
 
@@ -231,22 +416,6 @@ final class ApiController extends AbstractController
             ['anneeParution' => 'ASC', 'titre' => 'ASC']
         );
 
-        /** @var LivreCatalogueExterne[] $entreesExternes */
-        $entreesExternes = $catalogueExterneRepository->findBy(
-            ['auteur' => $auteur],
-            ['anneeParution' => 'ASC', 'titre' => 'ASC']
-        );
-
-        $normalize = static fn(string $titre): string => mb_strtolower(trim($titre));
-
-        $titresOuIsbnPossedes = [];
-        foreach ($livresPossedes as $livre) {
-            $titresOuIsbnPossedes['titre:' . $normalize((string) $livre->getTitre())] = true;
-            if ($livre->getIsbn()) {
-                $titresOuIsbnPossedes['isbn:' . trim($livre->getIsbn())] = true;
-            }
-        }
-
         $own = [];
         foreach ($livresPossedes as $livre) {
             $own[] = [
@@ -259,23 +428,7 @@ final class ApiController extends AbstractController
             ];
         }
 
-        $noOwn = [];
-        foreach ($entreesExternes as $ext) {
-            $parTitre = isset($titresOuIsbnPossedes['titre:' . $normalize((string) $ext->getTitre())]);
-            $parIsbn = $ext->getIsbn() && isset($titresOuIsbnPossedes['isbn:' . trim($ext->getIsbn())]);
-
-            if (!$parTitre && !$parIsbn) {
-                $noOwn[] = [
-                    'id' => $ext->getId(),
-                    'titre' => $ext->getTitre(),
-                    'anneeParution' => $ext->getAnneeParution(),
-                    'isbn' => $ext->getIsbn(),
-                    'couvertureUrl' => $this->resolveCouvertureUrl($ext->getCouvertureUrl(), $ext->getIsbn()),
-                    'source' => $ext->getSource(),
-                    'statut' => 'no-own',
-                ];
-            }
-        }
+        $noOwn = $this->buildNoOwnBooks($auteur, $livresPossedes, $catalogueExterneRepository);
 
         return $this->json([
             'membre' => [

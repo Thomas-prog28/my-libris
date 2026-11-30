@@ -19,6 +19,7 @@ import {
   fetchLivresMembre,
   type FiltresActifs,
   type LivreMembre,
+  type LivreNonPossede,
 } from "./lib/books-api";
 import {
   fetchMembres,
@@ -66,6 +67,7 @@ export function App() {
 
   const [allLivres, setAllLivres] = useState<LivreMembre[]>([]);
   const [livres, setLivres] = useState<LivreMembre[]>([]);
+  const [livresNonPossedes, setLivresNonPossedes] = useState<LivreNonPossede[]>([]);
   const [filtres, setFiltres] = useState<FiltresActifs>(FILTRES_VIDES);
 
   const [loadingLivres, setLoadingLivres] = useState(false);
@@ -121,9 +123,10 @@ export function App() {
     if (screen !== "library" || !activeSlug) return;
 
     setFiltres(FILTRES_VIDES);
+    setLivresNonPossedes([]);
     setOpenFilter(null);
     fetchLivresMembre(activeSlug)
-      .then((listeComplete) => {
+      .then(({ livres: listeComplete }) => {
         setAllLivres(listeComplete);
       })
       .catch(() => {
@@ -134,12 +137,18 @@ export function App() {
   useEffect(() => {
     if (screen !== "library" || !activeSlug) return;
 
+    if (!filtres.auteur) {
+      setLivresNonPossedes([]);
+    }
+
     setLoadingLivres(true);
     setError(null);
 
     fetchLivresMembre(activeSlug, filtres)
-      .then((listeLivres) => {
+      .then(({ livres: listeLivres, livresNonPossedes: nonPossedes }) => {
         setLivres(listeLivres);
+        setLivresNonPossedes(filtres.auteur ? nonPossedes : []);
+
         const sansFiltre =
           !filtres.q.trim() &&
           !filtres.categorie &&
@@ -187,11 +196,21 @@ export function App() {
 
   const reinitialiserFiltres = () => {
     setFiltres(FILTRES_VIDES);
+    setLivresNonPossedes([]);
     setOpenFilter(null);
   };
 
   const activeMembre = membres.find((m) => m.slug === activeSlug) ?? null;
   const otherMembres = activeMembre ? membres.filter((m) => m.slug !== activeMembre.slug) : [];
+  const selectedAuthorOption =
+    optionsFiltres.auteurs.find((a) => a.slug === filtres.auteur) ?? null;
+
+  const gridClasses = cn(
+    "relative z-10 grid",
+    displayMode === "miniatures"
+      ? "gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      : "gap-4 md:grid-cols-2",
+  );
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -399,7 +418,7 @@ export function App() {
                 </div>
               </div>
 
-              {!loadingLivres && livres.length === 0 ? (
+              {!loadingLivres && livres.length === 0 && livresNonPossedes.length === 0 ? (
                 <div className="rounded-xl border border-dashed bg-card/60 p-10 text-center text-sm text-muted-foreground">
                   {aDesFiltresActifs ? (
                     <div className="flex flex-col items-center gap-3">
@@ -418,28 +437,70 @@ export function App() {
                   )}
                 </div>
               ) : (
-                <div
-                  className={cn(
-                    "relative z-10 grid",
-                    displayMode === "miniatures"
-                      ? "gap-3 sm:grid-cols-2 lg:grid-cols-3"
-                      : "gap-4 md:grid-cols-2",
+                <div className="space-y-8">
+                  {livres.length > 0 && (
+                    <div className={gridClasses}>
+                      {livres.map((livre, index) => (
+                        <BookCard
+                          key={livre.id}
+                          index={index}
+                          title={livre.titre}
+                          author={livre.auteur.nomComplet ?? "Auteur inconnu"}
+                          category={livre.categorie.libelle ?? "Sans catégorie"}
+                          edition={livre.edition?.nom ?? "Édition non précisée"}
+                          summary={livre.resume ?? "Aucun résumé disponible pour cet ouvrage."}
+                          coverUrl={livre.couvertureUrl}
+                          variant="owned"
+                          displayMode={displayMode}
+                        />
+                      ))}
+                    </div>
                   )}
-                >
-                  {livres.map((livre, index) => (
-                    <BookCard
-                      key={livre.id}
-                      index={index}
-                      title={livre.titre}
-                      author={livre.auteur.nomComplet ?? "Auteur inconnu"}
-                      category={livre.categorie.libelle ?? "Sans catégorie"}
-                      edition={livre.edition?.nom ?? "Édition non précisée"}
-                      summary={livre.resume ?? "Aucun résumé disponible pour cet ouvrage."}
-                      coverUrl={livre.couvertureUrl}
-                      variant="owned"
-                      displayMode={displayMode}
-                    />
-                  ))}
+
+                  {filtres.auteur && livresNonPossedes.length > 0 && (
+                    <section aria-labelledby="missing-books-heading" className="space-y-4">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border/70 pt-6">
+                        <h3
+                          id="missing-books-heading"
+                          className="text-base font-semibold text-muted-foreground"
+                        >
+                          Également de {selectedAuthorOption?.label ?? "cet auteur"} (non possédés)
+                        </h3>
+                        <span className="text-xs text-muted-foreground">
+                          {livresNonPossedes.length} titre{livresNonPossedes.length > 1 ? "s" : ""}
+                        </span>
+                      </div>
+
+                      <div className={gridClasses}>
+                        {livresNonPossedes.map((item, index) => (
+                          <BookCard
+                            key={String(item.id)}
+                            index={index}
+                            title={item.titre}
+                            author={
+                              item.auteur.nomComplet ??
+                              selectedAuthorOption?.label ??
+                              "Auteur inconnu"
+                            }
+                            category="À découvrir"
+                            edition={
+                              item.anneeParution
+                                ? `Paru en ${item.anneeParution}`
+                                : item.source ?? "Catalogue externe"
+                            }
+                            summary={
+                              item.isbn
+                                ? `ISBN ${item.isbn} — Non présent dans la bibliothèque de ${activeMembre.prenom}.`
+                                : `Non présent dans la bibliothèque de ${activeMembre.prenom}.`
+                            }
+                            coverUrl={item.couvertureUrl}
+                            variant="missing"
+                            displayMode={displayMode}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </div>
               )}
             </section>

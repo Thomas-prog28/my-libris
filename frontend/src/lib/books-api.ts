@@ -10,19 +10,45 @@ export interface LivreMembre {
   titre: string;
   resume?: string | null;
   couvertureUrl?: string | null;
+  isbn?: string | null;
+  anneeParution?: number | null;
   notePerso?: string | null;
+  statut?: "own";
   auteur: {
+    id?: number | null;
     slug?: string | null;
     nomComplet?: string | null;
   };
   categorie: {
+    id?: number | null;
     slug?: string | null;
     libelle?: string | null;
   };
   edition?: {
+    id?: number | null;
     slug?: string | null;
     nom?: string | null;
   } | null;
+}
+
+export interface LivreNonPossede {
+  id: number | string;
+  titre: string;
+  anneeParution?: number | null;
+  isbn?: string | null;
+  couvertureUrl?: string | null;
+  source?: string | null;
+  statut?: "no-own";
+  auteur: {
+    id?: number | null;
+    slug?: string | null;
+    nomComplet?: string | null;
+  };
+}
+
+export interface ReponseLivresMembre {
+  livres: LivreMembre[];
+  livresNonPossedes: LivreNonPossede[];
 }
 
 const API_BASE_URL = "http://127.0.0.1:8000";
@@ -30,7 +56,7 @@ const API_BASE_URL = "http://127.0.0.1:8000";
 export async function fetchLivresMembre(
   slug: string,
   filtres: FiltresActifs = { q: "", categorie: "", auteur: "", edition: "" },
-): Promise<LivreMembre[]> {
+): Promise<ReponseLivresMembre> {
   const params = new URLSearchParams();
 
   if (filtres.q.trim()) params.set("q", filtres.q.trim());
@@ -39,15 +65,26 @@ export async function fetchLivresMembre(
   if (filtres.edition) params.set("edition", filtres.edition);
 
   const queryString = params.toString();
-  const url = `${API_BASE_URL}/api/membres/${encodeURIComponent(slug)}/livres${
-    queryString ? `?${queryString}` : ""
-  }`;
+  const url = `${API_BASE_URL}/api/membres/${encodeURIComponent(slug)}/livres${queryString ? `?${queryString}` : ""
+    }`;
 
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Erreur API livres (${response.status})`);
   }
 
-  const data = (await response.json()) as { livres?: LivreMembre[] } | LivreMembre[];
-  return Array.isArray(data) ? data : (data.livres ?? []);
+  const data = (await response.json()) as
+    | Partial<ReponseLivresMembre>
+    | LivreMembre[];
+
+  if (Array.isArray(data)) {
+    return { livres: data, livresNonPossedes: [] };
+  }
+
+  return {
+    livres: Array.isArray(data.livres) ? data.livres : [],
+    livresNonPossedes: Array.isArray(data.livresNonPossedes)
+      ? data.livresNonPossedes
+      : [],
+  };
 }
