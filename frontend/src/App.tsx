@@ -478,7 +478,7 @@ export function App() {
             <p className="text-xs font-medium uppercase tracking-wider text-on-hero-muted">
               Bibliothèque familiale
             </p>
-            <h1 className="text-2xl font-bold tracking-tight">My-libris</h1>
+            <h1 className="text-[1.75rem] font-bold tracking-tight sm:text-3xl">My-libris</h1>
           </button>
 
           {screen === "library" && activeMembre && (
