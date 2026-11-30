@@ -2,6 +2,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { BookCover } from "./BookCover";
 import { cn } from "../lib/utils";
 
+export type BookDisplayMode = "vignettes" | "miniatures";
+
 interface BookCardProps {
     title: string;
     author: string;
@@ -10,6 +12,7 @@ interface BookCardProps {
     summary: string;
     coverUrl?: string | null;
     variant?: "owned" | "missing";
+    displayMode?: BookDisplayMode;
     index?: number;
     onRemove?: () => void;
     onAddMissing?: () => void;
@@ -23,11 +26,82 @@ export function BookCard({
     summary,
     coverUrl,
     variant = "owned",
+    displayMode = "vignettes",
     index = 0,
     onRemove,
     onAddMissing,
 }: BookCardProps) {
     const isMissing = variant === "missing";
+    const isCompact = displayMode === "miniatures";
+
+    if (isCompact) {
+        return (
+            <article
+                style={{ animationDelay: `${Math.min(index * 30, 180)}ms` }}
+                className={cn(
+                    "book-reveal group relative flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-3.5 transition-colors duration-200",
+                    isMissing
+                        ? "border-dashed border-border bg-card/70 hover:border-pop/50 hover:bg-muted/50"
+                        : "border-border/80 bg-card hover:border-primary/40",
+                )}
+            >
+                <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium tracking-wide text-muted-foreground">
+                            <span>{author}</span>
+                            <span aria-hidden="true" className="mx-1.5 opacity-45">
+                                ·
+                            </span>
+                            <span className="edition-name">{edition}</span>
+                        </p>
+
+                        <h3 className="mt-0.5 line-clamp-1 font-serif text-base font-semibold leading-snug text-foreground sm:text-lg">
+                            {title}
+                        </h3>
+                    </div>
+
+                    {!isMissing && onRemove ? (
+                        <button
+                            type="button"
+                            onClick={onRemove}
+                            aria-label={`Retirer ${title} de la bibliothèque`}
+                            className="-mr-1 -mt-0.5 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                            <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                    ) : null}
+                </div>
+
+                {summary ? (
+                    <p className="line-clamp-1 text-xs text-muted-foreground">
+                        {summary}
+                    </p>
+                ) : null}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <span
+                        className={cn(
+                            "genre-pill",
+                            isMissing && "opacity-80",
+                        )}
+                    >
+                        {category}
+                    </span>
+
+                    {isMissing && onAddMissing ? (
+                        <button
+                            type="button"
+                            onClick={onAddMissing}
+                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-primary/30 bg-background px-2.5 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
+                        >
+                            <Plus className="h-3.5 w-3.5" />
+                            Ajouter
+                        </button>
+                    ) : null}
+                </div>
+            </article>
+        );
+    }
 
     return (
         <article
@@ -55,7 +129,7 @@ export function BookCard({
                         <span aria-hidden="true" className="mx-1.5 opacity-45">
                             ·
                         </span>
-                        <span className="text-pop">{edition}</span>
+                        <span className="edition-name">{edition}</span>
                     </p>
 
                     {!isMissing && onRemove ? (
@@ -81,7 +155,7 @@ export function BookCard({
                 <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span
                         className={cn(
-                            "inline-flex items-center rounded-full genre-pill px-3 py-1 text-xs font-medium]",
+                            "genre-pill",
                             isMissing && "opacity-80",
                         )}
                     >

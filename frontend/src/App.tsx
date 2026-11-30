@@ -8,17 +8,19 @@ import {
 } from "react";
 import {
   ArrowRight,
+  BookOpen,
   Building2,
   Check,
   ChevronDown,
   ChevronLeft,
+  LayoutList,
   RotateCcw,
   Search,
   Tag,
   User,
   X,
 } from "lucide-react";
-import { BookCard } from "./components/BookCard";
+import { BookCard, type BookDisplayMode } from "./components/BookCard";
 import {
   fetchLivresMembre,
   type FiltresActifs,
@@ -39,11 +41,19 @@ const FILTRES_VIDES: FiltresActifs = {
   edition: "",
 };
 
+const DISPLAY_MODE_STORAGE_KEY = "my-libris-display-mode";
+
 type FilterKey = "auteur" | "categorie" | "edition";
 
 interface OptionFiltre {
   slug: string;
   label: string;
+}
+
+function getStoredDisplayMode(): BookDisplayMode {
+  if (typeof window === "undefined") return "vignettes";
+  const stored = window.localStorage.getItem(DISPLAY_MODE_STORAGE_KEY);
+  return stored === "miniatures" ? "miniatures" : "vignettes";
 }
 
 function getInitial(name: string): string {
@@ -346,6 +356,9 @@ export function App() {
   );
   const [openSwitcher, setOpenSwitcher] = useState(false);
   const [openFilter, setOpenFilter] = useState<FilterKey | null>(null);
+  const [displayMode, setDisplayMode] = useState<BookDisplayMode>(() =>
+    getStoredDisplayMode(),
+  );
 
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 640 : false,
@@ -357,6 +370,13 @@ export function App() {
 
   const [loadingLivres, setLoadingLivres] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleChangeDisplayMode = (mode: BookDisplayMode) => {
+    setDisplayMode(mode);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, mode);
+    }
+  };
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 640);
@@ -597,15 +617,53 @@ export function App() {
         ) : (
           activeMembre && (
             <section aria-labelledby="collection-heading">
-              <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 id="collection-heading" className="text-2xl font-bold tracking-tight">
-                  Bibliothèque de {activeMembre.prenom}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {loadingLivres
-                    ? "Chargement des livres..."
-                    : `${livres.length} livre${livres.length > 1 ? "s" : ""}`}
-                </p>
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 id="collection-heading" className="text-2xl font-bold tracking-tight">
+                    Bibliothèque de {activeMembre.prenom}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {loadingLivres
+                      ? "Chargement des livres..."
+                      : `${livres.length} livre${livres.length > 1 ? "s" : ""}`}
+                  </p>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Mode d'affichage des livres"
+                  className="inline-flex items-center rounded-full border border-border/80 bg-card p-1 shadow-xs"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={displayMode === "vignettes"}
+                    onClick={() => handleChangeDisplayMode("vignettes")}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200",
+                      displayMode === "vignettes"
+                        ? "psyche-capsule-active text-white shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Vignettes</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={displayMode === "miniatures"}
+                    onClick={() => handleChangeDisplayMode("miniatures")}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200",
+                      displayMode === "miniatures"
+                        ? "psyche-capsule-active text-white shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <LayoutList className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Miniatures</span>
+                  </button>
+                </div>
               </div>
 
               <div className="relative z-20 mb-6 flex flex-col gap-3.5 rounded-xl border border-border/80 bg-card p-4">
@@ -691,7 +749,14 @@ export function App() {
                   )}
                 </div>
               ) : (
-                <div className="relative z-10 grid gap-4 md:grid-cols-2">
+                <div
+                  className={cn(
+                    "relative z-10 grid",
+                    displayMode === "miniatures"
+                      ? "gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                      : "gap-4 md:grid-cols-2",
+                  )}
+                >
                   {livres.map((livre, index) => (
                     <BookCard
                       key={livre.id}
@@ -703,6 +768,7 @@ export function App() {
                       summary={livre.resume ?? "Aucun résumé disponible pour cet ouvrage."}
                       coverUrl={livre.couvertureUrl}
                       variant="owned"
+                      displayMode={displayMode}
                     />
                   ))}
                 </div>
