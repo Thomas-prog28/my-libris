@@ -323,8 +323,6 @@ final class ApiController extends AbstractController
         LivreRepository $livreRepository,
         AuteurRepository $auteurRepository,
         LivreCatalogueExterneRepository $catalogueExterneRepository,
-        GeminiBibliographieService $geminiBibliographieService,
-        EntityManagerInterface $em, 
     ): JsonResponse {
         $categorieSlug = $request->query->getString('categorie');
         $auteurSlug = $request->query->getString('auteur');
@@ -408,18 +406,6 @@ final class ApiController extends AbstractController
                     $catalogueExterneRepository,
                 );
             }
-        }
-
-        $resolvedCover = $geminiBibliographieService->findCoverUrl(
-            $livre->getTitre() ?? '',
-            $livre->getAuteur()?->getNomComplet() ?? '',
-            $livre->getIsbn(),
-            $livre->getCouvertureUrl()
-        );
-
-        if ($resolvedCover !== $livre->getCouvertureUrl()) {
-            $livre->setCouvertureUrl($resolvedCover);
-            $em->flush();
         }
 
         return $this->json([

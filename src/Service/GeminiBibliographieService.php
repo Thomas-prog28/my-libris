@@ -13,6 +13,8 @@ final class GeminiBibliographieService
         'gemini-3.8-flash',
     ];
 
+    private const MAX_SEARCH_COVERS_PER_BATCH = 5;
+
     public function __construct(
         private readonly HttpClientInterface $httpClient,
         private readonly CacheInterface $cache,
@@ -35,6 +37,8 @@ final class GeminiBibliographieService
         }
 
         $resultats = [];
+        $searchCoverCount = 0;
+
         foreach ($titresGemini as $item) {
             $titre = trim((string) ($item['titre'] ?? ''));
             if ($titre === '' || !preg_match('/\p{Latin}/u', $titre)) {
@@ -49,13 +53,23 @@ final class GeminiBibliographieService
                 : null;
 
             $isbn = $gb['isbn'] ?? $ol['isbn'] ?? null;
-            $couvertureUrl = $this->resolveBestCoverUrl(
+            $couvertureUrl = $this->resolveFastCoverUrl(
                 $titre,
                 $nomAuteur,
                 $isbn,
                 $gb['couvertureUrl'] ?? null,
-                $ol['couvertureUrl'] ?? null
+                $ol['couvertureUrl'] ?? null,
+                allowGeminiSearch: $searchCoverCount < self::MAX_SEARCH_COVERS_PER_BATCH
             );
+
+            if (
+                ($gb['couvertureUrl'] ?? null) === null
+                && ($ol['couvertureUrl'] ?? null) === null
+                && $this->coverFromIsbn($isbn) === null
+                && $searchCoverCount < self::MAX_SEARCH_COVERS_PER_BATCH
+            ) {
+                $searchCoverCount++;
+            }
 
             $resultats[] = [
                 'titre' => $titre,
@@ -69,10 +83,6 @@ final class GeminiBibliographieService
         return $resultats;
     }
 
-    /**
-     * Point d'entrée public partagé : vérifie d'abord une URL existante,
-     * puis tente ISBN / Google Books / Open Library / Gemini Search.
-     */
     public function findCoverUrl(
         string $titre,
         string $nomAuteur,
@@ -93,15 +103,16 @@ final class GeminiBibliographieService
             return null;
         }
 
-        return $this->resolveBestCoverUrl($titre, $nomAuteur, $isbn, null, null);
+        return $this->resolveFastCoverUrl($titre, $nomAuteur, $isbn, null, null, allowGeminiSearch: true);
     }
 
-    private function resolveBestCoverUrl(
+    private function resolveFastCoverUrl(
         string $titre,
         string $nomAuteur,
         ?string $isbn,
         ?string $gbCover,
-        ?string $olCover
+        ?string $olCover,
+        bool $allowGeminiSearch,
     ): ?string {
         foreach ([$gbCover, $olCover] as $candidate) {
             if (is_string($candidate) && trim($candidate) !== '') {
@@ -117,7 +128,7 @@ final class GeminiBibliographieService
             return $isbnCover;
         }
 
-        if (trim($this->geminiApiKey) === '') {
+        if (!$allowGeminiSearch || trim($this->geminiApiKey) === '') {
             return null;
         }
 
@@ -125,7 +136,6 @@ final class GeminiBibliographieService
 
         $cached = $this->cache->get($cacheKey, function (CacheItemInterface $item) use ($titre, $nomAuteur, $isbn): ?string {
             $found = $this->searchCoverViaGemini($titre, $nomAuteur, $isbn);
-            // Cache court (10 min) si non trouvé pour pouvoir retenter rapidement
             $item->expiresAfter($found !== null ? 60 * 60 * 24 * 30 : 600);
 
             return $found;
@@ -139,7 +149,6 @@ final class GeminiBibliographieService
         $isbnPart = $isbn !== null ? sprintf(' (ISBN : %s)', $isbn) : '';
         $prompt = sprintf(
             'Trouve l\'ISBN-13 français et une URL HTTPS directe vers l\'image de couverture (JPG, JPEG, PNG ou WEBP) du livre "%s" de %s%s. '
-                . 'Si l\'orthographe du titre varie légèrement (ex. Skidamarink / Skidamarke), cherche l\'édition française correspondante. '
                 . 'Réponds uniquement en JSON valide : {"isbn13":"978... ou null","couvertureUrl":"https://... ou null"}.',
             $titre,
             $nomAuteur,
@@ -169,7 +178,7 @@ final class GeminiBibliographieService
                                 'temperature' => 0.1,
                             ],
                         ],
-                        'timeout' => 12.0,
+                        'timeout' => 5.0,
                     ]
                 );
 
@@ -196,14 +205,6 @@ final class GeminiBibliographieService
                 if (is_array($decoded) && !empty($decoded['isbn13']) && is_string($decoded['isbn13'])) {
                     $cleanIsbn = preg_replace('/[^0-9Xx]/', '', $decoded['isbn13']);
                     if (is_string($cleanIsbn) && preg_match('/^(97[89])?\d{9}[\dX]$/i', $cleanIsbn)) {
-                        $gbByIsbn = $this->queryGoogleBooks('isbn:' . strtoupper($cleanIsbn), null, $nomAuteur);
-                        if ($gbByIsbn !== null && is_string($gbByIsbn['couvertureUrl'])) {
-                            $httpsGb = preg_replace('/^http:/i', 'https:', $gbByIsbn['couvertureUrl']);
-                            if (is_string($httpsGb) && $this->isValidImageUrl($httpsGb)) {
-                                return $httpsGb;
-                            }
-                        }
-
                         $olByIsbn = $this->coverFromIsbn($cleanIsbn);
                         if ($olByIsbn !== null) {
                             return $olByIsbn;
@@ -292,85 +293,76 @@ final class GeminiBibliographieService
             );
 
             foreach (self::GEMINI_MODELS as $model) {
-                for ($tentative = 0; $tentative < 2; $tentative++) {
-                    try {
-                        $response = $this->httpClient->request(
-                            'POST',
-                            sprintf('https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent', $model),
-                            [
-                                'query' => ['key' => $this->geminiApiKey],
-                                'headers' => ['Content-Type' => 'application/json'],
-                                'json' => [
-                                    'contents' => [
-                                        [
-                                            'parts' => [
-                                                ['text' => $prompt],
-                                            ],
+                try {
+                    $response = $this->httpClient->request(
+                        'POST',
+                        sprintf('https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent', $model),
+                        [
+                            'query' => ['key' => $this->geminiApiKey],
+                            'headers' => ['Content-Type' => 'application/json'],
+                            'json' => [
+                                'contents' => [
+                                    [
+                                        'parts' => [
+                                            ['text' => $prompt],
                                         ],
                                     ],
-                                    'generationConfig' => [
-                                        'temperature' => 0.1,
-                                        'responseMimeType' => 'application/json',
-                                    ],
                                 ],
-                                'timeout' => 12.0,
-                            ]
-                        );
+                                'generationConfig' => [
+                                    'temperature' => 0.1,
+                                    'responseMimeType' => 'application/json',
+                                ],
+                            ],
+                            'timeout' => 7.0,
+                        ]
+                    );
 
-                        $status = $response->getStatusCode();
-                        if ($status === 503 || $status === 429) {
-                            usleep(600000);
+                    if ($response->getStatusCode() !== 200) {
+                        continue;
+                    }
+
+                    $data = $response->toArray(false);
+                    $rawText = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+                    if (!is_string($rawText) || trim($rawText) === '') {
+                        continue;
+                    }
+
+                    $cleanJson = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($rawText)) ?? trim($rawText);
+                    $decoded = json_decode($cleanJson, true);
+                    if (!is_array($decoded)) {
+                        continue;
+                    }
+
+                    $liste = [];
+                    foreach ($decoded as $entry) {
+                        if (!is_array($entry) || empty($entry['titre']) || !is_string($entry['titre'])) {
                             continue;
                         }
 
-                        if ($status !== 200) {
-                            break;
+                        $titre = trim($entry['titre']);
+                        if ($titre === '' || !preg_match('/\p{Latin}/u', $titre)) {
+                            continue;
                         }
 
-                        $data = $response->toArray(false);
-                        $rawText = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
-                        if (!is_string($rawText) || trim($rawText) === '') {
-                            break;
-                        }
-
-                        $cleanJson = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($rawText)) ?? trim($rawText);
-                        $decoded = json_decode($cleanJson, true);
-                        if (!is_array($decoded)) {
-                            break;
-                        }
-
-                        $liste = [];
-                        foreach ($decoded as $entry) {
-                            if (!is_array($entry) || empty($entry['titre']) || !is_string($entry['titre'])) {
-                                continue;
+                        $annee = null;
+                        if (isset($entry['annee']) && is_numeric($entry['annee'])) {
+                            $anneeInt = (int) $entry['annee'];
+                            if ($anneeInt >= 1000 && $anneeInt <= 2100) {
+                                $annee = $anneeInt;
                             }
-
-                            $titre = trim($entry['titre']);
-                            if ($titre === '' || !preg_match('/\p{Latin}/u', $titre)) {
-                                continue;
-                            }
-
-                            $annee = null;
-                            if (isset($entry['annee']) && is_numeric($entry['annee'])) {
-                                $anneeInt = (int) $entry['annee'];
-                                if ($anneeInt >= 1000 && $anneeInt <= 2100) {
-                                    $annee = $anneeInt;
-                                }
-                            }
-
-                            $liste[] = [
-                                'titre' => $titre,
-                                'annee' => $annee,
-                            ];
                         }
 
-                        if ($liste !== []) {
-                            return $liste;
-                        }
-                        break;
-                    } catch (\Throwable) {
-                        usleep(400000);
+                        $liste[] = [
+                            'titre' => $titre,
+                            'annee' => $annee,
+                        ];
                     }
+
+                    if ($liste !== []) {
+                        return $liste;
+                    }
+                } catch (\Throwable) {
+                    // Passe au modèle suivant
                 }
             }
 
@@ -424,7 +416,7 @@ final class GeminiBibliographieService
         try {
             $params = [
                 'q' => $query,
-                'maxResults' => 5,
+                'maxResults' => 3,
             ];
             if ($langRestrict !== null) {
                 $params['langRestrict'] = $langRestrict;
@@ -435,7 +427,7 @@ final class GeminiBibliographieService
                 'https://www.googleapis.com/books/v1/volumes',
                 [
                     'query' => $params,
-                    'timeout' => 3.5,
+                    'timeout' => 1.8,
                 ]
             );
 
@@ -535,9 +527,9 @@ final class GeminiBibliographieService
                         'query' => [
                             'title' => $titre,
                             'author' => $nomAuteur,
-                            'limit' => 5,
+                            'limit' => 3,
                         ],
-                        'timeout' => 3.5,
+                        'timeout' => 1.8,
                     ]
                 );
 
@@ -605,52 +597,61 @@ final class GeminiBibliographieService
 
     private function isValidImageUrl(string $url): bool
     {
-        foreach (['HEAD', 'GET'] as $method) {
-            try {
-                $options = [
-                    'timeout' => 3.0,
-                    'max_redirects' => 3,
-                    'headers' => [
-                        'User-Agent' => 'MyLibris/1.0',
-                    ],
-                ];
-                if ($method === 'GET') {
-                    $options['headers']['Range'] = 'bytes=0-4096';
-                }
+        try {
+            $response = $this->httpClient->request('HEAD', $url, [
+                'timeout' => 1.5,
+                'max_redirects' => 2,
+                'headers' => ['User-Agent' => 'MyLibris/1.0'],
+            ]);
 
-                $response = $this->httpClient->request($method, $url, $options);
-                $status = $response->getStatusCode();
-
-                if ($status === 405 || $status === 403) {
-                    continue;
-                }
-
-                if ($status < 200 || $status >= 300) {
-                    return false;
-                }
-
+            $status = $response->getStatusCode();
+            if ($status >= 200 && $status < 300) {
                 $headers = $response->getHeaders(false);
                 $contentType = $headers['content-type'][0] ?? '';
                 if (!str_starts_with(mb_strtolower($contentType), 'image/')) {
                     return false;
                 }
 
-                if ($method === 'GET') {
-                    $chunk = $response->getContent(false);
-                    if (strlen($chunk) < 500) {
-                        return false;
-                    }
+                $contentLength = isset($headers['content-length'][0]) ? (int) $headers['content-length'][0] : null;
+                if ($contentLength !== null && $contentLength < 500) {
+                    return false;
                 }
 
                 return true;
-            } catch (\Throwable) {
-                if ($method === 'GET') {
-                    return false;
-                }
             }
+
+            if ($status !== 403 && $status !== 405) {
+                return false;
+            }
+        } catch (\Throwable) {
+            // Repli léger en GET si HEAD échoue
         }
 
-        return false;
+        try {
+            $response = $this->httpClient->request('GET', $url, [
+                'timeout' => 1.5,
+                'max_redirects' => 2,
+                'headers' => [
+                    'User-Agent' => 'MyLibris/1.0',
+                    'Range' => 'bytes=0-2048',
+                ],
+            ]);
+
+            $status = $response->getStatusCode();
+            if ($status < 200 || $status >= 300) {
+                return false;
+            }
+
+            $headers = $response->getHeaders(false);
+            $contentType = $headers['content-type'][0] ?? '';
+            if (!str_starts_with(mb_strtolower($contentType), 'image/')) {
+                return false;
+            }
+
+            return strlen($response->getContent(false)) >= 500;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     private function extractLastWord(string $text): string
