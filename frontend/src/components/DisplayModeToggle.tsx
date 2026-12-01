@@ -1,4 +1,4 @@
-import { BookOpen, LayoutList } from "lucide-react";
+import { BookOpen, LayoutList, List } from "lucide-react";
 import type { BookDisplayMode } from "./BookCard";
 import { cn } from "../lib/utils";
 
@@ -50,6 +50,21 @@ export function DisplayModeToggle({
             >
                 <LayoutList className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Miniatures</span>
+            </button>
+
+            <button
+                type="button"
+                aria-pressed={value === "liste"}
+                onClick={() => onChange("liste")}
+                className={cn(
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200",
+                    value === "liste"
+                        ? "psyche-capsule-active text-white shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                )}
+            >
+                <List className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Liste</span>
             </button>
         </div>
     );

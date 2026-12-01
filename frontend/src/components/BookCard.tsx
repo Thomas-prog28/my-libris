@@ -1,8 +1,8 @@
-import { Plus, Trash2 } from "lucide-react";
+import { List, Plus, Trash2 } from "lucide-react";
 import { BookCover } from "./BookCover";
 import { cn } from "../lib/utils";
 
-export type BookDisplayMode = "vignettes" | "miniatures";
+export type BookDisplayMode = "vignettes" | "miniatures" | "liste";
 
 interface BookCardProps {
     title: string;
@@ -33,6 +33,76 @@ export function BookCard({
 }: BookCardProps) {
     const isMissing = variant === "missing";
     const isCompact = displayMode === "miniatures";
+    const isList = displayMode === "liste";
+
+    if (isList) {
+        return (
+            <article
+                style={{ animationDelay: `${Math.min(index * 20, 150)}ms` }}
+                className={cn(
+                    "book-reveal group flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 transition-colors duration-200",
+                    isMissing
+                        ? "border-dashed border-border bg-card/70 hover:border-pop/50 hover:bg-muted/50"
+                        : "border-border/80 bg-card hover:border-primary/40",
+                )}
+            >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <List
+                        className="h-4 w-4 shrink-0 text-muted-foreground/70"
+                        aria-hidden="true"
+                    />
+
+                    <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <h3 className="truncate font-serif text-base font-semibold text-foreground">
+                                {title}
+                            </h3>
+                            <span className="truncate text-xs text-muted-foreground">
+                                {author}
+                                <span aria-hidden="true" className="mx-1 opacity-45">
+                                    ·
+                                </span>
+                                <span className="edition-name">{edition}</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                    <span
+                        className={cn(
+                            "genre-pill hidden sm:inline-flex",
+                            isMissing && "opacity-80",
+                        )}
+                    >
+                        {category}
+                    </span>
+
+                    {isMissing && onAddMissing ? (
+                        <button
+                            type="button"
+                            onClick={onAddMissing}
+                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-primary/30 bg-background px-2.5 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
+                        >
+                            <Plus className="h-3.5 w-3.5" />
+                            Ajouter
+                        </button>
+                    ) : null}
+
+                    {!isMissing && onRemove ? (
+                        <button
+                            type="button"
+                            onClick={onRemove}
+                            aria-label={`Retirer ${title} de la bibliothèque`}
+                            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                            <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                    ) : null}
+                </div>
+            </article>
+        );
+    }
 
     if (isCompact) {
         return (

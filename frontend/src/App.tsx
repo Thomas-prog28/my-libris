@@ -41,7 +41,9 @@ const DISPLAY_MODE_STORAGE_KEY = "my-libris-display-mode";
 function getStoredDisplayMode(): BookDisplayMode {
   if (typeof window === "undefined") return "vignettes";
   const stored = window.localStorage.getItem(DISPLAY_MODE_STORAGE_KEY);
-  return stored === "miniatures" ? "miniatures" : "vignettes";
+  if (stored === "miniatures") return "miniatures";
+  if (stored === "liste") return "liste";
+  return "vignettes";
 }
 
 function getInitial(name: string): string {
@@ -207,9 +209,11 @@ export function App() {
 
   const gridClasses = cn(
     "relative z-10 grid",
-    displayMode === "miniatures"
-      ? "gap-3 sm:grid-cols-2 lg:grid-cols-3"
-      : "gap-4 md:grid-cols-2",
+    displayMode === "liste"
+      ? "grid-cols-1 gap-2"
+      : displayMode === "miniatures"
+        ? "gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        : "gap-4 md:grid-cols-2",
   );
 
   return (
