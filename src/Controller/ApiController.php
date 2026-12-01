@@ -10,6 +10,7 @@ use App\Repository\AuteurRepository;
 use App\Repository\LivreCatalogueExterneRepository;
 use App\Repository\LivreRepository;
 use App\Repository\MembreRepository;
+use App\Service\GeminiBibliographieService;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Cache\CacheItemInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
@@ -27,6 +28,7 @@ final class ApiController extends AbstractController
         private readonly HttpClientInterface $httpClient,
         private readonly CacheInterface $cache,
         private readonly EntityManagerInterface $entityManager,
+        private readonly GeminiBibliographieService $geminiBibliographieService,
     ) {}
 
     private function fetchGoogleBooksCoverUrl(string $isbn): ?string
@@ -105,15 +107,30 @@ final class ApiController extends AbstractController
     }
 
     /**
-     * @return array<int, array{titre: string, annee: ?int, isbn: ?string, couvertureUrl: ?string}>
+     * @return array<int, array{titre: string, annee: ?int, isbn: ?string, couvertureUrl: ?string, source: string}>
      */
-    private function fetchOpenLibraryBooksForAuthor(Auteur $auteur): array
+    private function fetchExternalBooksForAuthor(Auteur $auteur): array
     {
         $nomComplet = trim((string) $auteur->getNomComplet());
         if ($nomComplet === '') {
             return [];
         }
 
+        $geminiItems = $this->geminiBibliographieService->fetchBibliographieEnrichie($nomComplet);
+        if ($geminiItems !== []) {
+            return $geminiItems;
+        }
+
+        return $this->fetchOpenLibraryBooksForAuthor($nomComplet);
+    }
+
+    /**
+     * Repli Open Library si Gemini n'est pas configuré ou ne retourne rien.
+     *
+     * @return array<int, array{titre: string, annee: ?int, isbn: ?string, couvertureUrl: ?string, source: string}>
+     */
+    private function fetchOpenLibraryBooksForAuthor(string $nomComplet): array
+    {
         try {
             $response = $this->httpClient->request(
                 'GET',
@@ -121,7 +138,7 @@ final class ApiController extends AbstractController
                 [
                     'query' => [
                         'author' => $nomComplet,
-                        'limit' => 25,
+                        'limit' => 40,
                     ],
                     'timeout' => 4.0,
                 ]
@@ -169,6 +186,7 @@ final class ApiController extends AbstractController
                     'annee' => $annee,
                     'isbn' => $isbn,
                     'couvertureUrl' => $couvertureUrl,
+                    'source' => 'openlibrary',
                 ];
             }
 
@@ -206,7 +224,7 @@ final class ApiController extends AbstractController
         }
 
         if (count($entreesExternes) === 0 || $cacheExpire) {
-            $fetched = $this->fetchOpenLibraryBooksForAuthor($auteur);
+            $fetched = $this->fetchExternalBooksForAuthor($auteur);
             $byTitle = [];
             foreach ($entreesExternes as $ext) {
                 $byTitle[$this->normalizeTitle((string) $ext->getTitre())] = $ext;
@@ -226,7 +244,7 @@ final class ApiController extends AbstractController
                     ->setAnneeParution($item['annee'])
                     ->setIsbn($item['isbn'])
                     ->setCouvertureUrl($item['couvertureUrl'])
-                    ->setSource('openlibrary')
+                    ->setSource($item['source'])
                     ->setDateMajCache(new \DateTime());
 
                 $this->entityManager->persist($ext);
@@ -305,6 +323,8 @@ final class ApiController extends AbstractController
         LivreRepository $livreRepository,
         AuteurRepository $auteurRepository,
         LivreCatalogueExterneRepository $catalogueExterneRepository,
+        GeminiBibliographieService $geminiBibliographieService,
+        EntityManagerInterface $em, 
     ): JsonResponse {
         $categorieSlug = $request->query->getString('categorie');
         $auteurSlug = $request->query->getString('auteur');
@@ -388,6 +408,18 @@ final class ApiController extends AbstractController
                     $catalogueExterneRepository,
                 );
             }
+        }
+
+        $resolvedCover = $geminiBibliographieService->findCoverUrl(
+            $livre->getTitre() ?? '',
+            $livre->getAuteur()?->getNomComplet() ?? '',
+            $livre->getIsbn(),
+            $livre->getCouvertureUrl()
+        );
+
+        if ($resolvedCover !== $livre->getCouvertureUrl()) {
+            $livre->setCouvertureUrl($resolvedCover);
+            $em->flush();
         }
 
         return $this->json([
