@@ -16,6 +16,7 @@ import {
 } from "./components/FilterCapsuleDropdown";
 import { MemberCapsulePicker } from "./components/MemberCapsulePicker";
 import {
+  ajouterLivreDepuisExterne,
   fetchLivresMembre,
   type FiltresActifs,
   type LivreMembre,
@@ -167,6 +168,17 @@ export function App() {
         setLoadingLivres(false);
       });
   }, [screen, activeSlug, filtres]);
+
+  const handleAddMissingBook = async (item: LivreNonPossede) => {
+    if (!activeSlug) return;
+
+    setError(null);
+    const livreAjoute = await ajouterLivreDepuisExterne(activeSlug, item.id);
+
+    setLivres((prev) => [livreAjoute, ...prev]);
+    setAllLivres((prev) => [livreAjoute, ...prev]);
+    setLivresNonPossedes((prev) => prev.filter((ext) => ext.id !== item.id));
+  };
 
   const optionsFiltres = useMemo(() => {
     const categoriesMap = new Map<string, string>();
@@ -500,6 +512,7 @@ export function App() {
                             coverUrl={item.couvertureUrl}
                             variant="missing"
                             displayMode={displayMode}
+                            onAddMissing={() => handleAddMissingBook(item)}
                           />
                         ))}
                       </div>

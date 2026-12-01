@@ -3,10 +3,12 @@
 namespace App\Controller;
 
 use App\Entity\Auteur;
+use App\Entity\Categorie;
 use App\Entity\Livre;
 use App\Entity\LivreCatalogueExterne;
 use App\Entity\Membre;
 use App\Repository\AuteurRepository;
+use App\Repository\CategorieRepository;
 use App\Repository\LivreCatalogueExterneRepository;
 use App\Repository\LivreRepository;
 use App\Repository\MembreRepository;
@@ -462,5 +464,97 @@ final class ApiController extends AbstractController
             'own' => $own,
             'noOwn' => $noOwn,
         ]);
+    }
+
+    #[Route('/membres/{slug}/livres/depuis-externe', name: 'membre_livre_depuis_externe', methods: ['POST'])]
+    public function ajouterLivreDepuisExterne(
+        #[MapEntity(mapping: ['slug' => 'slug'])] Membre $membre,
+        Request $request,
+        LivreCatalogueExterneRepository $catalogueExterneRepository,
+        LivreRepository $livreRepository,
+        CategorieRepository $categorieRepository,
+    ): JsonResponse {
+        $payload = json_decode($request->getContent(), true);
+        if (!is_array($payload) || !isset($payload['externeId']) || !is_numeric($payload['externeId'])) {
+            return $this->json(['error' => 'Le paramètre externeId est requis.'], 400);
+        }
+
+        $externe = $catalogueExterneRepository->find((int) $payload['externeId']);
+        if (!$externe instanceof LivreCatalogueExterne) {
+            return $this->json(['error' => 'Livre externe introuvable.'], 404);
+        }
+
+        $auteur = $externe->getAuteur();
+        if (!$auteur instanceof Auteur) {
+            return $this->json(['error' => 'Auteur introuvable sur ce livre externe.'], 400);
+        }
+
+        // Évite les doublons si le membre possède déjà ce livre (par ISBN ou titre normalisé)
+        $possedesAuteur = $livreRepository->findBy([
+            'membre' => $membre,
+            'auteur' => $auteur,
+        ]);
+        $isbnExterne = $externe->getIsbn() ? strtoupper(trim($externe->getIsbn())) : null;
+        $titreNormExterne = $this->normalizeTitle((string) $externe->getTitre());
+
+        foreach ($possedesAuteur as $existant) {
+            $isbnExistant = $existant->getIsbn() ? strtoupper(trim($existant->getIsbn())) : null;
+            if ($isbnExterne !== null && $isbnExistant !== null && $isbnExterne === $isbnExistant) {
+                return $this->json(['error' => 'Ce livre est déjà dans la bibliothèque du membre.'], 409);
+            }
+            if ($titreNormExterne !== '' && $this->normalizeTitle((string) $existant->getTitre()) === $titreNormExterne) {
+                return $this->json(['error' => 'Ce livre est déjà dans la bibliothèque du membre.'], 409);
+            }
+        }
+
+        // Catégorie obligatoire (NOT NULL) : prend la première catégorie existante ou en crée une par défaut
+        $categorie = $categorieRepository->findOneBy([], ['id' => 'ASC']);
+        if (!$categorie instanceof Categorie) {
+            $categorie = new Categorie();
+            $categorie
+                ->setLibelle('À classer')
+                ->setSlug('a-classer');
+            $this->entityManager->persist($categorie);
+        }
+
+        $livre = new Livre();
+        $livre
+            ->setMembre($membre)
+            ->setAuteur($auteur)
+            ->setCategorie($categorie)
+            ->setEdition(null)
+            ->setTitre((string) $externe->getTitre())
+            ->setIsbn($externe->getIsbn())
+            ->setAnneeParution($externe->getAnneeParution())
+            ->setCouvertureUrl($externe->getCouvertureUrl())
+            ->setDateAjout(new \DateTime());
+
+        $this->entityManager->persist($livre);
+        $this->entityManager->flush();
+
+        return $this->json([
+            'livre' => [
+                'id' => $livre->getId(),
+                'titre' => $livre->getTitre(),
+                'resume' => $livre->getResume(),
+                'couvertureUrl' => $this->resolveCouvertureUrl($livre->getCouvertureUrl(), $livre->getIsbn()),
+                'isbn' => $livre->getIsbn(),
+                'anneeParution' => $livre->getAnneeParution(),
+                'notePerso' => $livre->getNotePerso(),
+                'dateAjout' => $livre->getDateAjout()?->format(\DateTimeInterface::ATOM),
+                'statut' => 'own',
+                'auteur' => [
+                    'id' => $auteur->getId(),
+                    'nomComplet' => $auteur->getNomComplet(),
+                    'slug' => $auteur->getSlug(),
+                ],
+                'categorie' => [
+                    'id' => $categorie->getId(),
+                    'libelle' => $categorie->getLibelle(),
+                    'slug' => $categorie->getSlug(),
+                ],
+                'edition' => null,
+            ],
+        ], 201);
     }
 }

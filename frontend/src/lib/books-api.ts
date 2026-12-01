@@ -88,3 +88,42 @@ export async function fetchLivresMembre(
       : [],
   };
 }
+
+export async function ajouterLivreDepuisExterne(
+  membreSlug: string,
+  externeId: number | string,
+): Promise<LivreMembre> {
+  const numericId =
+    typeof externeId === "number" ? externeId : Number(externeId);
+
+  if (!Number.isFinite(numericId) || numericId <= 0) {
+    throw new Error("Identifiant de livre externe invalide.");
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/membres/${encodeURIComponent(membreSlug)}/livres/depuis-externe`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ externeId: numericId }),
+    },
+  );
+
+  const data = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    livre?: LivreMembre;
+  };
+
+  if (!response.ok || !data.livre) {
+    throw new Error(
+      typeof data?.error === "string"
+        ? data.error
+        : "Impossible d'ajouter ce livre à la bibliothèque.",
+    );
+  }
+
+  return data.livre;
+}
