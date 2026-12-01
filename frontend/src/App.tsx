@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  BookPlus,
   Building2,
   ChevronDown,
   ChevronLeft,
@@ -8,6 +9,7 @@ import {
   Tag,
   User,
 } from "lucide-react";
+import { AddBookModal } from "./components/AddBookModal";
 import { BookCard, type BookDisplayMode } from "./components/BookCard";
 import { DisplayModeToggle } from "./components/DisplayModeToggle";
 import {
@@ -17,10 +19,12 @@ import {
 import { MemberCapsulePicker } from "./components/MemberCapsulePicker";
 import {
   ajouterLivreDepuisExterne,
+  creerLivreMembre,
   fetchLivresMembre,
   type FiltresActifs,
   type LivreMembre,
   type LivreNonPossede,
+  type NouveauLivrePayload,
 } from "./lib/books-api";
 import {
   fetchMembres,
@@ -60,6 +64,7 @@ export function App() {
   );
   const [openSwitcher, setOpenSwitcher] = useState(false);
   const [openFilter, setOpenFilter] = useState<FilterCapsuleKey | null>(null);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [displayMode, setDisplayMode] = useState<BookDisplayMode>(() =>
     getStoredDisplayMode(),
   );
@@ -119,6 +124,7 @@ export function App() {
     setActiveSlug(slug);
     setOpenSwitcher(false);
     setOpenFilter(null);
+    setIsAddModalOpen(false);
     setScreen("library");
   };
 
@@ -180,6 +186,16 @@ export function App() {
     setLivresNonPossedes((prev) => prev.filter((ext) => ext.id !== item.id));
   };
 
+  const handleCreateBook = async (payload: NouveauLivrePayload) => {
+    if (!activeSlug) return;
+
+    setError(null);
+    const livreCree = await creerLivreMembre(activeSlug, payload);
+
+    setLivres((prev) => [livreCree, ...prev]);
+    setAllLivres((prev) => [livreCree, ...prev]);
+  };
+
   const optionsFiltres = useMemo(() => {
     const categoriesMap = new Map<string, string>();
     const auteursMap = new Map<string, string>();
@@ -232,7 +248,7 @@ export function App() {
     <div className="min-h-screen bg-background text-foreground">
       <header
         style={{ overflow: "visible" }}
-        className="hero-band relative z-30 overflow-visible px-6 py-8 text-on-hero"
+        className="hero-band relative z-30 overflow-visible px-6 py-8 text-on-hero shadow-[0_8px_22px_-4px_rgba(0,0,0,0.32)]"
       >
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
           <button
@@ -364,10 +380,21 @@ export function App() {
                   </p>
                 </div>
 
-                <DisplayModeToggle
-                  value={displayMode}
-                  onChange={handleChangeDisplayMode}
-                />
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddModalOpen(true)}
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+                  >
+                    <BookPlus className="h-3.5 w-3.5" />
+                    <span>Ajouter un livre</span>
+                  </button>
+
+                  <DisplayModeToggle
+                    value={displayMode}
+                    onChange={handleChangeDisplayMode}
+                  />
+                </div>
               </div>
 
               <div className="relative z-20 mb-6 flex flex-col gap-3.5 rounded-xl border border-border/80 bg-card p-4">
@@ -524,6 +551,19 @@ export function App() {
           )
         )}
       </main>
+
+      {activeMembre && (
+        <AddBookModal
+          isOpen={isAddModalOpen}
+          membreSlug={activeMembre.slug}
+          membrePrenom={activeMembre.prenom}
+          auteurs={optionsFiltres.auteurs}
+          categories={optionsFiltres.categories}
+          editions={optionsFiltres.editions}
+          onClose={() => setIsAddModalOpen(false)}
+          onSubmit={handleCreateBook}
+        />
+      )}
     </div>
   );
 }

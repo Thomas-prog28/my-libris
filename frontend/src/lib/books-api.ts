@@ -51,6 +51,32 @@ export interface ReponseLivresMembre {
   livresNonPossedes: LivreNonPossede[];
 }
 
+export interface NouveauLivrePayload {
+  titre: string;
+  auteurSlug?: string;
+  auteurNom?: string;
+  categorieSlug?: string;
+  categorieLibelle?: string;
+  editionSlug?: string;
+  editionNom?: string;
+  isbn?: string;
+  anneeParution?: number | null;
+  couvertureUrl?: string;
+  resume?: string;
+  notePerso?: string;
+}
+
+export interface LivreSuggestionIa {
+  titre?: string | null;
+  auteurNom?: string | null;
+  categorieLibelle?: string | null;
+  editionNom?: string | null;
+  anneeParution?: number | null;
+  isbn?: string | null;
+  couvertureUrl?: string | null;
+  resume?: string | null;
+}
+
 const API_BASE_URL = "http://127.0.0.1:8000";
 
 export async function fetchLivresMembre(
@@ -126,4 +152,72 @@ export async function ajouterLivreDepuisExterne(
   }
 
   return data.livre;
+}
+
+export async function creerLivreMembre(
+  membreSlug: string,
+  payload: NouveauLivrePayload,
+): Promise<LivreMembre> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/membres/${encodeURIComponent(membreSlug)}/livres`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+
+  const data = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    livre?: LivreMembre;
+  };
+
+  if (!response.ok || !data.livre) {
+    throw new Error(
+      typeof data?.error === "string"
+        ? data.error
+        : "Impossible d'enregistrer ce livre.",
+    );
+  }
+
+  return data.livre;
+}
+
+export async function identifierLivreParIa(
+  membreSlug: string,
+  input: {
+    isbn?: string;
+    imageBase64?: string;
+    imageMimeType?: string;
+  },
+): Promise<LivreSuggestionIa> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/membres/${encodeURIComponent(membreSlug)}/livres/identifier-ia`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(input),
+    },
+  );
+
+  const data = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    suggestion?: LivreSuggestionIa;
+  };
+
+  if (!response.ok || !data.suggestion) {
+    throw new Error(
+      typeof data?.error === "string"
+        ? data.error
+        : "Impossible d'identifier ce livre avec l'IA.",
+    );
+  }
+
+  return data.suggestion;
 }
