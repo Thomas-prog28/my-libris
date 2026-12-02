@@ -12,6 +12,10 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    outDir: "../public",
+    emptyOutDir: false,
+  },
   plugins: [
     react(),
     tailwindcss(),
