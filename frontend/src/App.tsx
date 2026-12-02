@@ -8,9 +8,11 @@ import {
   Search,
   Tag,
   User,
+  UserPlus,
 } from "lucide-react";
 import { AddBookModal } from "./components/AddBookModal";
 import { BookCard, type BookDisplayMode } from "./components/BookCard";
+import { CreateMemberModal } from "./components/CreateMemberModal";
 import { DisplayModeToggle } from "./components/DisplayModeToggle";
 import {
   FilterCapsuleDropdown,
@@ -65,6 +67,7 @@ export function App() {
   const [openSwitcher, setOpenSwitcher] = useState(false);
   const [openFilter, setOpenFilter] = useState<FilterCapsuleKey | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isCreateMemberOpen, setIsCreateMemberOpen] = useState(false);
   const [displayMode, setDisplayMode] = useState<BookDisplayMode>(() =>
     getStoredDisplayMode(),
   );
@@ -126,6 +129,18 @@ export function App() {
     setOpenFilter(null);
     setIsAddModalOpen(false);
     setScreen("library");
+  };
+
+  const handleMemberCreated = (nouveauMembre: Membre) => {
+    setMembres((prev) => [...prev, nouveauMembre]);
+    selectMember(nouveauMembre.slug);
+  };
+
+  const openCreateMemberFromSwitcher = () => {
+    setOpenSwitcher(false);
+    setOpenFilter(null);
+    setIsAddModalOpen(false);
+    setIsCreateMemberOpen(true);
   };
 
   useEffect(() => {
@@ -332,6 +347,17 @@ export function App() {
                           <span>{membre.prenom}</span>
                         </button>
                       ))}
+
+                      <div className="my-0.5 h-px w-full bg-border sm:hidden" />
+
+                      <button
+                        type="button"
+                        onClick={openCreateMemberFromSwitcher}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-muted sm:hidden"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" />
+                        <span>Créer un utilisateur</span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -362,7 +388,19 @@ export function App() {
             {loadingMembres ? (
               <p className="text-center text-sm text-muted-foreground">Chargement des profils...</p>
             ) : (
-              <MemberCapsulePicker membres={membres} onSelectMembre={selectMember} />
+              <div className="space-y-6">
+                <MemberCapsulePicker membres={membres} onSelectMembre={selectMember} />
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateMemberOpen(true)}
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    <span>Créer un profil</span>
+                  </button>
+                </div>
+              </div>
             )}
           </section>
         ) : (
@@ -381,6 +419,15 @@ export function App() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateMemberOpen(true)}
+                    className="hidden h-9 cursor-pointer items-center gap-1.5 rounded-full border border-input bg-background px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary sm:inline-flex"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    <span>Créer un utilisateur</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setIsAddModalOpen(true)}
@@ -551,6 +598,12 @@ export function App() {
           )
         )}
       </main>
+
+      <CreateMemberModal
+        isOpen={isCreateMemberOpen}
+        onClose={() => setIsCreateMemberOpen(false)}
+        onCreated={handleMemberCreated}
+      />
 
       {activeMembre && (
         <AddBookModal

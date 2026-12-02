@@ -35,6 +35,84 @@ final class ApiController extends AbstractController
         private readonly GeminiBibliographieService $geminiBibliographieService,
     ) {}
 
+    #[Route('/membres', name: 'membres_create', methods: ['POST'])]
+    public function creerMembre(
+        Request $request,
+        MembreRepository $membreRepository,
+    ): JsonResponse {
+        $payload = json_decode($request->getContent(), true);
+        if (!is_array($payload)) {
+            return $this->json(['error' => 'Corps JSON invalide.'], 400);
+        }
+
+        $prenom = isset($payload['prenom']) && is_string($payload['prenom'])
+            ? trim($payload['prenom'])
+            : '';
+
+        if ($prenom === '') {
+            return $this->json(['error' => 'Le prénom est obligatoire.'], 400);
+        }
+
+        if (mb_strlen($prenom) > 80) {
+            return $this->json(['error' => 'Le prénom ne doit pas dépasser 80 caractères.'], 400);
+        }
+
+        $baseSlug = strtolower(trim(
+            (string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $prenom) ?: $prenom),
+            '-'
+        ));
+        if ($baseSlug === '') {
+            $baseSlug = 'membre';
+        }
+        $baseSlug = mb_substr($baseSlug, 0, 90);
+
+        $slug = $baseSlug;
+        $suffix = 2;
+        while ($membreRepository->findOneBy(['slug' => $slug]) instanceof Membre) {
+            $slug = mb_substr($baseSlug, 0, 85) . '-' . $suffix;
+            $suffix++;
+        }
+
+        $couleurBadge = isset($payload['couleurBadge']) && is_string($payload['couleurBadge']) && trim($payload['couleurBadge']) !== ''
+            ? mb_substr(trim($payload['couleurBadge']), 0, 20)
+            : '#6d4aff';
+
+        $avatarIcone = isset($payload['avatarIcone']) && is_string($payload['avatarIcone']) && trim($payload['avatarIcone']) !== ''
+            ? mb_substr(trim($payload['avatarIcone']), 0, 50)
+            : null;
+
+        $ordreAffichage = 0;
+        if (isset($payload['ordreAffichage']) && $payload['ordreAffichage'] !== '' && is_numeric($payload['ordreAffichage'])) {
+            $ordreAffichage = (int) $payload['ordreAffichage'];
+        } else {
+            $dernierMembre = $membreRepository->findOneBy([], ['ordreAffichage' => 'DESC', 'id' => 'DESC']);
+            $ordreAffichage = $dernierMembre instanceof Membre ? ((int) $dernierMembre->getOrdreAffichage() + 1) : 0;
+        }
+
+        $membre = new Membre();
+        $membre
+            ->setPrenom($prenom)
+            ->setSlug($slug)
+            ->setCouleurBadge($couleurBadge)
+            ->setAvatarIcone($avatarIcone)
+            ->setOrdreAffichage($ordreAffichage);
+
+        $this->entityManager->persist($membre);
+        $this->entityManager->flush();
+
+        return $this->json([
+            'membre' => [
+                'id' => $membre->getId(),
+                'prenom' => $membre->getPrenom(),
+                'slug' => $membre->getSlug(),
+                'couleurBadge' => $membre->getCouleurBadge(),
+                'avatarIcone' => $membre->getAvatarIcone(),
+                'ordreAffichage' => $membre->getOrdreAffichage(),
+                'nbLivres' => 0,
+            ],
+        ], 201);
+    }
+
     private function fetchGoogleBooksCoverUrl(string $isbn): ?string
     {
         $cacheKey = 'google_book_cover_' . $isbn;
