@@ -30,7 +30,7 @@ export function setStoredMemberSlug(slug: string | null): void {
   }
 }
 
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export async function fetchMembres(): Promise<Membre[]> {
   const response = await fetch(`${API_BASE_URL}/api/membres`);

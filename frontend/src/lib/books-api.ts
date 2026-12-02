@@ -77,7 +77,7 @@ export interface LivreSuggestionIa {
   resume?: string | null;
 }
 
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export async function fetchLivresMembre(
   slug: string,
@@ -91,8 +91,7 @@ export async function fetchLivresMembre(
   if (filtres.edition) params.set("edition", filtres.edition);
 
   const queryString = params.toString();
-  const url = `${API_BASE_URL}/api/membres/${encodeURIComponent(slug)}/livres${queryString ? `?${queryString}` : ""
-    }`;
+  const url = `${API_BASE_URL}/api/membres/${encodeURIComponent(slug)}/livres${queryString ? `?${queryString}` : ""}`;
 
   const response = await fetch(url);
   if (!response.ok) {
