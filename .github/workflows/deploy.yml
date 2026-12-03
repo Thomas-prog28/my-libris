@@ -44,6 +44,7 @@ jobs:
             --exclude=".env.local" \
             --exclude="var/" \
             --exclude="vendor/" \
+            --exclude="public/uploads/" \
             ./ "${{ secrets.ALWAYSDATA_USER }}@${{ secrets.ALWAYSDATA_HOST }}:/home/mylibris/www/my-libris/"
 
       - name: Clear Symfony cache on Alwaysdata

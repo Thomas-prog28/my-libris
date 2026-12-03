@@ -178,7 +178,7 @@ export function BookCard({
                             type="button"
                             onClick={onOpenResume}
                             title="Lire le résumé complet"
-                            className="line-clamp-1 cursor-pointer text-left text-xs text-muted-foreground underline decoration-primary/50 underline-offset-2 transition-colors hover:text-primary"
+                            className="line-clamp-1 cursor-pointer text-left text-xs text-muted-foreground transition-colors hover:text-primary"
                         >
                             {summary}
                         </button>
@@ -279,7 +279,7 @@ export function BookCard({
                         type="button"
                         onClick={onOpenResume}
                         title="Lire le résumé complet"
-                        className="mt-2 line-clamp-3 cursor-pointer text-left text-sm leading-relaxed text-muted-foreground underline decoration-primary/50 underline-offset-2 transition-colors hover:text-primary"
+                        className="mt-2 line-clamp-3 cursor-pointer text-left text-sm leading-relaxed text-muted-foreground transition-colors hover:text-primary"
                     >
                         {summary}
                     </button>
