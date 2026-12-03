@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "../lib/utils";
 
 interface BookCoverProps {
@@ -19,6 +19,11 @@ export function BookCover({
   className,
 }: BookCoverProps) {
   const [failed, setFailed] = useState(false);
+  
+  useEffect(() => {
+    setFailed(false);
+  }, [coverUrl]);
+
   const showImage = Boolean(coverUrl) && !failed;
 
   return (
@@ -29,7 +34,7 @@ export function BookCover({
         className,
       )}
     >
-      {showImage ? (
+      {showImage && coverUrl ? (
         <img
           src={coverUrl}
           alt={`Couverture de ${title}`}

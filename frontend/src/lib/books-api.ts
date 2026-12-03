@@ -77,6 +77,23 @@ export interface LivreSuggestionIa {
   resume?: string | null;
 }
 
+export interface NouveauLivrePayload {
+  titre: string;
+  auteurSlug?: string;
+  auteurNom?: string;
+  categorieSlug?: string;
+  categorieLibelle?: string;
+  editionSlug?: string;
+  editionNom?: string;
+  isbn?: string;
+  anneeParution?: number | null;
+  couvertureUrl?: string;
+  resume?: string;
+  notePerso?: string;
+  photoCouvertureBase64?: string;
+  photoCouvertureMimeType?: string;
+}
+
 const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export async function fetchLivresMembre(

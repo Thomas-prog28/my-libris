@@ -5,12 +5,14 @@ import {
   Camera,
   Loader2,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import {
   identifierLivreParIa,
   type NouveauLivrePayload,
 } from "../lib/books-api";
+import { compressCoverFile } from "../lib/cover-image";
 
 interface OptionItem {
   slug: string;
@@ -29,26 +31,6 @@ interface AddBookModalProps {
 }
 
 const NEW_OPTION_VALUE = "__new__";
-
-function fileToBase64(file: File): Promise<{ base64: string; mimeType: string }> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : "";
-      const commaIndex = result.indexOf(",");
-      if (commaIndex === -1) {
-        reject(new Error("Lecture de l'image impossible."));
-        return;
-      }
-      resolve({
-        base64: result.slice(commaIndex + 1),
-        mimeType: file.type || "image/jpeg",
-      });
-    };
-    reader.onerror = () => reject(new Error("Erreur de lecture du fichier."));
-    reader.readAsDataURL(file);
-  });
-}
 
 export function AddBookModal({
   isOpen,
@@ -74,6 +56,10 @@ export function AddBookModal({
   const [couvertureUrl, setCouvertureUrl] = useState("");
   const [resume, setResume] = useState("");
 
+  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [photoMimeType, setPhotoMimeType] = useState<string | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+
   const [iaLoading, setIaLoading] = useState(false);
   const [iaMessage, setIaMessage] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
@@ -93,6 +79,12 @@ export function AddBookModal({
     setCameraActive(false);
   };
 
+  const clearCapturedPhoto = () => {
+    setPhotoBase64(null);
+    setPhotoMimeType(null);
+    setPhotoPreviewUrl(null);
+  };
+
   useEffect(() => {
     if (!isOpen) {
       stopCamera();
@@ -110,6 +102,7 @@ export function AddBookModal({
     setAnneeParution("");
     setCouvertureUrl("");
     setResume("");
+    clearCapturedPhoto();
     setIaLoading(false);
     setIaMessage(null);
     setError(null);
@@ -286,11 +279,15 @@ export function AddBookModal({
     if (!file) return;
 
     try {
-      const { base64, mimeType } = await fileToBase64(file);
+      const compressed = await compressCoverFile(file);
+      setPhotoBase64(compressed.base64);
+      setPhotoMimeType(compressed.mimeType);
+      setPhotoPreviewUrl(compressed.previewDataUrl);
+
       await runAiLookup({
         isbn: isbn.trim() || undefined,
-        imageBase64: base64,
-        imageMimeType: mimeType,
+        imageBase64: compressed.base64,
+        imageMimeType: compressed.mimeType,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur de lecture de la photo.");
@@ -341,6 +338,8 @@ export function AddBookModal({
         anneeParution: parsedYear,
         couvertureUrl: couvertureUrl.trim() || undefined,
         resume: resume.trim() || undefined,
+        photoCouvertureBase64: photoBase64 ?? undefined,
+        photoCouvertureMimeType: photoMimeType ?? undefined,
       });
       stopCamera();
       onClose();
@@ -361,11 +360,11 @@ export function AddBookModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex w-screen max-w-[100vw] items-center justify-center overflow-y-auto overflow-x-hidden bg-black/50 p-3 sm:p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex w-screen max-w-[100vw] items-center justify-center overflow-y-auto overflow-x-hidden bg-black/50 p-3 backdrop-blur-[2px] sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-[calc(100vw-1.5rem)] sm:max-w-xl min-w-0 overflow-y-auto overflow-x-hidden rounded-2xl border border-border bg-card p-4 sm:p-6 text-card-foreground shadow-2xl"
+        className="max-h-[90vh] w-full max-w-[calc(100vw-1.5rem)] min-w-0 overflow-x-hidden overflow-y-auto rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl sm:max-w-xl sm:p-6"
       >
         <div className="mb-5 flex min-w-0 items-start justify-between gap-2 border-b border-border/70 pb-4">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -373,7 +372,7 @@ export function AddBookModal({
               <BookPlus className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <h2 id="add-book-modal-title" className="truncate font-serif text-lg sm:text-xl font-bold">
+              <h2 id="add-book-modal-title" className="truncate font-serif text-lg font-bold sm:text-xl">
                 Ajouter un livre
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -465,6 +464,30 @@ export function AddBookModal({
               <span>{cameraActive ? "Fermer caméra" : "Scanner ISBN"}</span>
             </button>
           </div>
+
+          {photoPreviewUrl && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border/80 bg-background/80 p-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <img
+                  src={photoPreviewUrl}
+                  alt="Aperçu de la photo prise"
+                  className="h-14 w-10 shrink-0 rounded border border-border object-cover"
+                />
+                <p className="text-[11px] leading-snug text-muted-foreground">
+                  Photo prête (utilisée en secours si aucune couverture propre n&apos;est trouvée en ligne).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={clearCapturedPhoto}
+                disabled={submitting}
+                aria-label="Retirer la photo"
+                className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           {cameraActive && (
             <div className="overflow-hidden rounded-lg border border-border bg-black">

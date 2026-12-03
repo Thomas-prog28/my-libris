@@ -19,6 +19,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Psr\Cache\CacheItemInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
@@ -33,6 +34,8 @@ final class ApiController extends AbstractController
         private readonly CacheInterface $cache,
         private readonly EntityManagerInterface $entityManager,
         private readonly GeminiBibliographieService $geminiBibliographieService,
+        #[Autowire('%kernel.project_dir%')]
+        private readonly string $projectDir,
     ) {}
 
     #[Route('/membres', name: 'membres_create', methods: ['POST'])]
@@ -154,26 +157,142 @@ final class ApiController extends AbstractController
         });
     }
 
+    // private function resolveCouvertureUrl(?string $couvertureUrl, ?string $isbn): ?string
+    // {
+    //     if ($couvertureUrl !== null && trim($couvertureUrl) !== '') {
+    //         return trim($couvertureUrl);
+    //     }
+
+    //     if ($isbn !== null && trim($isbn) !== '') {
+    //         $cleanIsbn = preg_replace('/[^0-9Xx]/', '', $isbn);
+    //         if (is_string($cleanIsbn) && $cleanIsbn !== '') {
+    //             $isbnNormalized = strtoupper($cleanIsbn);
+
+    //             $googleCover = $this->fetchGoogleBooksCoverUrl($isbnNormalized);
+    //             if ($googleCover !== null) {
+    //                 return $googleCover;
+    //             }
+
+    //             return sprintf(
+    //                 'https://covers.openlibrary.org/b/isbn/%s-L.jpg?default=false',
+    //                 $isbnNormalized
+    //             );
+    //         }
+    //     }
+
+    //     return null;
+    // }
+
+    private function saveUploadedCoverImage(
+        string $membreSlug,
+        string $base64Data,
+        string $mimeType,
+        ?string $oldCouvertureUrl = null,
+    ): ?string {
+        $raw = trim($base64Data);
+        if ($raw === '') {
+            return null;
+        }
+
+        if (str_contains($raw, ',')) {
+            $parts = explode(',', $raw, 2);
+            $raw = $parts[1] ?? '';
+        }
+
+        $allowedMimes = [
+            'image/jpeg' => 'jpg',
+            'image/jpg' => 'jpg',
+            'image/pjpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+        ];
+        $cleanMime = strtolower(trim($mimeType));
+        if (!isset($allowedMimes[$cleanMime])) {
+            return null;
+        }
+
+        $binary = base64_decode($raw, true);
+        if ($binary === false || strlen($binary) < 200 || strlen($binary) > 5 * 1024 * 1024) {
+            return null;
+        }
+
+        $safeSlug = preg_replace('/[^a-z0-9_-]/', '', strtolower($membreSlug)) ?: 'membre';
+        $relativeDir = 'uploads/covers/' . $safeSlug;
+        $targetDir = rtrim($this->projectDir, '/') . '/public/' . $relativeDir;
+
+        if (!is_dir($targetDir) && !@mkdir($targetDir, 0775, true) && !is_dir($targetDir)) {
+            return null;
+        }
+
+        $filename = bin2hex(random_bytes(10)) . '.' . $allowedMimes[$cleanMime];
+        $targetFile = $targetDir . '/' . $filename;
+
+        if (@file_put_contents($targetFile, $binary) === false) {
+            return null;
+        }
+
+        $this->deleteLocalCoverIfUnused($oldCouvertureUrl);
+
+        return '/' . $relativeDir . '/' . $filename;
+    }
+
+    private function deleteLocalCoverIfUnused(?string $couvertureUrl): void
+    {
+        if ($couvertureUrl === null || !str_starts_with($couvertureUrl, '/uploads/covers/')) {
+            return;
+        }
+
+        $relative = ltrim($couvertureUrl, '/');
+        $fullPath = realpath(rtrim($this->projectDir, '/') . '/public/' . $relative);
+        $uploadsRoot = realpath(rtrim($this->projectDir, '/') . '/public/uploads/covers');
+
+        if (
+            $fullPath !== false
+            && $uploadsRoot !== false
+            && str_starts_with($fullPath, $uploadsRoot . DIRECTORY_SEPARATOR)
+            && is_file($fullPath)
+        ) {
+            @unlink($fullPath);
+        }
+    }
+
     private function resolveCouvertureUrl(?string $couvertureUrl, ?string $isbn): ?string
     {
         if ($couvertureUrl !== null && trim($couvertureUrl) !== '') {
-            return trim($couvertureUrl);
+            $trimmed = trim($couvertureUrl);
+
+            if (str_starts_with($trimmed, '/uploads/covers/')) {
+                $fullPath = realpath(rtrim($this->projectDir, '/') . '/public/' . ltrim($trimmed, '/'));
+                $uploadsRoot = realpath(rtrim($this->projectDir, '/') . '/public/uploads/covers');
+                if (
+                    $fullPath !== false
+                    && $uploadsRoot !== false
+                    && str_starts_with($fullPath, $uploadsRoot . DIRECTORY_SEPARATOR)
+                    && is_file($fullPath)
+                ) {
+                    return $trimmed;
+                }
+            } elseif (preg_match('/^https?:\/\//i', $trimmed)) {
+                $httpsUrl = (string) preg_replace('/^http:/i', 'https:', $trimmed);
+                if ($this->geminiBibliographieService->findCoverUrl('', '', null, $httpsUrl) !== null) {
+                    return $httpsUrl;
+                }
+            }
         }
 
         if ($isbn !== null && trim($isbn) !== '') {
-            $cleanIsbn = preg_replace('/[^0-9Xx]/', '', $isbn);
-            if (is_string($cleanIsbn) && $cleanIsbn !== '') {
-                $isbnNormalized = strtoupper($cleanIsbn);
-
-                $googleCover = $this->fetchGoogleBooksCoverUrl($isbnNormalized);
+            $cleanIsbn = strtoupper((string) preg_replace('/[^0-9Xx]/', '', $isbn));
+            if ($cleanIsbn !== '') {
+                $googleCover = $this->fetchGoogleBooksCoverUrl($cleanIsbn);
                 if ($googleCover !== null) {
                     return $googleCover;
                 }
 
-                return sprintf(
-                    'https://covers.openlibrary.org/b/isbn/%s-L.jpg?default=false',
-                    $isbnNormalized
-                );
+                $olUrl = sprintf('https://covers.openlibrary.org/b/isbn/%s-L.jpg?default=false', $cleanIsbn);
+                $checked = $this->geminiBibliographieService->findCoverUrl('', '', $cleanIsbn, $olUrl);
+                if ($checked !== null) {
+                    return $checked;
+                }
             }
         }
 
@@ -783,6 +902,35 @@ final class ApiController extends AbstractController
             }
             if ($titreNorm !== '' && $this->normalizeTitle((string) $existant->getTitre()) === $titreNorm) {
                 return $this->json(['error' => 'Ce livre figure déjà dans ta bibliothèque.'], 409);
+            }
+        }
+
+        $photoBase64 = isset($payload['photoCouvertureBase64']) && is_string($payload['photoCouvertureBase64'])
+            ? trim($payload['photoCouvertureBase64'])
+            : '';
+        $photoMimeType = isset($payload['photoCouvertureMimeType']) && is_string($payload['photoCouvertureMimeType']) && trim($payload['photoCouvertureMimeType']) !== ''
+            ? trim($payload['photoCouvertureMimeType'])
+            : 'image/jpeg';
+
+        if ($photoBase64 !== '') {
+            $cleanOnlineCover = $this->geminiBibliographieService->findCoverUrl(
+                $titre,
+                (string) $auteur->getNomComplet(),
+                $isbn,
+                $couvertureUrl
+            );
+
+            if ($cleanOnlineCover !== null) {
+                $couvertureUrl = $cleanOnlineCover;
+            } else {
+                $savedLocalPath = $this->saveUploadedCoverImage(
+                    (string) $membre->getSlug(),
+                    $photoBase64,
+                    $photoMimeType
+                );
+                if ($savedLocalPath !== null) {
+                    $couvertureUrl = $savedLocalPath;
+                }
             }
         }
 

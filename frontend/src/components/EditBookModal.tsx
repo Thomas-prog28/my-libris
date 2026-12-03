@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { BookOpen, Loader2, Save, X } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { BookOpen, Camera, Loader2, Save, Trash2, X } from "lucide-react";
 import type { LivreMembre, NouveauLivrePayload } from "../lib/books-api";
+import { compressCoverFile } from "../lib/cover-image";
 
 interface OptionItem {
     slug: string;
@@ -39,8 +40,20 @@ export function EditBookModal({
     const [resume, setResume] = useState("");
     const [notePerso, setNotePerso] = useState("");
 
+    const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+    const [photoMimeType, setPhotoMimeType] = useState<string | null>(null);
+    const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const coverInputRef = useRef<HTMLInputElement | null>(null);
+
+    const clearCapturedPhoto = () => {
+        setPhotoBase64(null);
+        setPhotoMimeType(null);
+        setPhotoPreviewUrl(null);
+    };
 
     useEffect(() => {
         if (!livre) return;
@@ -61,6 +74,7 @@ export function EditBookModal({
         setCouvertureUrl(livre.couvertureUrl ?? "");
         setResume(livre.resume ?? "");
         setNotePerso(livre.notePerso ?? "");
+        clearCapturedPhoto();
         setError(null);
         setSaving(false);
     }, [livre, auteurs]);
@@ -79,6 +93,22 @@ export function EditBookModal({
     }, [livre, saving, onClose]);
 
     if (!livre) return null;
+
+    const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+
+        try {
+            const compressed = await compressCoverFile(file);
+            setPhotoBase64(compressed.base64);
+            setPhotoMimeType(compressed.mimeType);
+            setPhotoPreviewUrl(compressed.previewDataUrl);
+            setError(null);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Erreur de lecture de la photo.");
+        }
+    };
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
@@ -131,6 +161,8 @@ export function EditBookModal({
                 couvertureUrl: couvertureUrl.trim(),
                 resume: resume.trim(),
                 notePerso: notePerso.trim(),
+                photoCouvertureBase64: photoBase64 ?? undefined,
+                photoCouvertureMimeType: photoMimeType ?? undefined,
             });
             onClose();
         } catch (err) {
@@ -327,18 +359,64 @@ export function EditBookModal({
                         </div>
                     </div>
 
-                    <div className="min-w-0 max-w-full">
-                        <label htmlFor="edit-book-cover" className="mb-1 block text-xs font-medium">
-                            URL de couverture
-                        </label>
+                    <div className="min-w-0 max-w-full space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label htmlFor="edit-book-cover" className="text-xs font-medium">
+                                URL de couverture ou photo
+                            </label>
+
+                            <input
+                                ref={coverInputRef}
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                onChange={handlePhotoChange}
+                                className="hidden"
+                            />
+
+                            <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => coverInputRef.current?.click()}
+                                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-2.5 text-xs font-medium text-primary transition hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+                            >
+                                <Camera className="h-3.5 w-3.5" />
+                                <span>Photo 1re de couverture</span>
+                            </button>
+                        </div>
+
                         <input
                             id="edit-book-cover"
                             type="url"
                             value={couvertureUrl}
                             onChange={(e) => setCouvertureUrl(e.target.value)}
-                            placeholder="https://..."
+                            placeholder="https://... ou /uploads/covers/..."
                             className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
                         />
+
+                        {photoPreviewUrl && (
+                            <div className="flex items-center justify-between gap-3 rounded-lg border border-border/80 bg-muted/40 p-2">
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                    <img
+                                        src={photoPreviewUrl}
+                                        alt="Nouvelle photo de couverture"
+                                        className="h-14 w-10 shrink-0 rounded border border-border object-cover"
+                                    />
+                                    <p className="text-[11px] leading-snug text-muted-foreground">
+                                        Nouvelle photo prête (utilisée en secours si aucune couverture propre n&apos;est trouvée en ligne).
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={clearCapturedPhoto}
+                                    disabled={saving}
+                                    aria-label="Retirer la nouvelle photo"
+                                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-destructive"
+                                >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     <div className="min-w-0 max-w-full">
