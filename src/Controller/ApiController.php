@@ -157,32 +157,6 @@ final class ApiController extends AbstractController
         });
     }
 
-    // private function resolveCouvertureUrl(?string $couvertureUrl, ?string $isbn): ?string
-    // {
-    //     if ($couvertureUrl !== null && trim($couvertureUrl) !== '') {
-    //         return trim($couvertureUrl);
-    //     }
-
-    //     if ($isbn !== null && trim($isbn) !== '') {
-    //         $cleanIsbn = preg_replace('/[^0-9Xx]/', '', $isbn);
-    //         if (is_string($cleanIsbn) && $cleanIsbn !== '') {
-    //             $isbnNormalized = strtoupper($cleanIsbn);
-
-    //             $googleCover = $this->fetchGoogleBooksCoverUrl($isbnNormalized);
-    //             if ($googleCover !== null) {
-    //                 return $googleCover;
-    //             }
-
-    //             return sprintf(
-    //                 'https://covers.openlibrary.org/b/isbn/%s-L.jpg?default=false',
-    //                 $isbnNormalized
-    //             );
-    //         }
-    //     }
-
-    //     return null;
-    // }
-
     private function saveUploadedCoverImage(
         string $membreSlug,
         string $base64Data,
@@ -1155,6 +1129,38 @@ final class ApiController extends AbstractController
                 }
                 if ($titreNorm !== '' && $this->normalizeTitle((string) $existant->getTitre()) === $titreNorm) {
                     return $this->json(['error' => 'Un autre livre avec ce titre figure déjà dans ta bibliothèque.'], 409);
+                }
+            }
+        }
+
+        $photoBase64 = isset($payload['photoCouvertureBase64']) && is_string($payload['photoCouvertureBase64'])
+            ? trim($payload['photoCouvertureBase64'])
+            : '';
+        $photoMimeType = isset($payload['photoCouvertureMimeType']) && is_string($payload['photoCouvertureMimeType']) && trim($payload['photoCouvertureMimeType']) !== ''
+            ? trim($payload['photoCouvertureMimeType'])
+            : 'image/jpeg';
+
+        if ($photoBase64 !== '') {
+            $couvertureActuelle = $livre->getCouvertureUrl();
+            $cleanOnlineCover = $this->geminiBibliographieService->findCoverUrl(
+                (string) $livre->getTitre(),
+                (string) ($livre->getAuteur()?->getNomComplet() ?? ''),
+                $livre->getIsbn(),
+                $couvertureActuelle
+            );
+
+            if ($cleanOnlineCover !== null) {
+                $livre->setCouvertureUrl($cleanOnlineCover);
+                $this->deleteLocalCoverIfUnused($couvertureActuelle);
+            } else {
+                $savedLocalPath = $this->saveUploadedCoverImage(
+                    (string) $membre->getSlug(),
+                    $photoBase64,
+                    $photoMimeType,
+                    $couvertureActuelle
+                );
+                if ($savedLocalPath !== null) {
+                    $livre->setCouvertureUrl($savedLocalPath);
                 }
             }
         }
