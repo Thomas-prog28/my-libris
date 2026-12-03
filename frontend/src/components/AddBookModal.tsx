@@ -361,19 +361,19 @@ export function AddBookModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-x-hidden bg-black/50 p-3 sm:p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex w-screen max-w-[100vw] items-center justify-center overflow-y-auto overflow-x-hidden bg-black/50 p-3 sm:p-4 backdrop-blur-[2px]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-xl min-w-0 overflow-y-auto overflow-x-hidden rounded-2xl border border-border bg-card p-4 sm:p-6 text-card-foreground shadow-2xl"
+        className="max-h-[90vh] w-full max-w-[calc(100vw-1.5rem)] sm:max-w-xl min-w-0 overflow-y-auto overflow-x-hidden rounded-2xl border border-border bg-card p-4 sm:p-6 text-card-foreground shadow-2xl"
       >
-        <div className="mb-5 flex items-start justify-between gap-3 border-b border-border/70 pb-4">
+        <div className="mb-5 flex min-w-0 items-start justify-between gap-2 border-b border-border/70 pb-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <BookPlus className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <h2 id="add-book-modal-title" className="font-serif text-xl font-bold">
+              <h2 id="add-book-modal-title" className="truncate font-serif text-lg sm:text-xl font-bold">
                 Ajouter un livre
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -396,11 +396,11 @@ export function AddBookModal({
           </button>
         </div>
 
-        <div className="mb-5 space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3 sm:p-3.5">
+        <div className="mb-5 min-w-0 max-w-full space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3 sm:p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-primary">
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>Pré-remplissage ISBN &amp; IA couverture</span>
+              <span className="truncate">Pré-remplissage ISBN &amp; IA couverture</span>
             </span>
 
             <input
@@ -416,19 +416,19 @@ export function AddBookModal({
               type="button"
               disabled={iaLoading || submitting}
               onClick={() => coverInputRef.current?.click()}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+              className="inline-flex h-8 max-w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
             >
               {iaLoading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
               ) : (
-                <Camera className="h-3.5 w-3.5" />
+                <Camera className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>Photo 1re de couverture</span>
+              <span className="truncate">Photo 1re de couverture</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-0 flex-1 basis-40">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 basis-36">
               <Barcode className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
@@ -442,8 +442,8 @@ export function AddBookModal({
                     }
                   }
                 }}
-                placeholder="ISBN ou code-barres (Entrée)"
-                className="h-8 w-full min-w-0 rounded-lg border border-input bg-background pl-8 pr-3 text-xs focus:border-primary focus:outline-none"
+                placeholder="ISBN ou code-barres"
+                className="h-8 w-full max-w-full min-w-0 rounded-lg border border-input bg-background pl-8 pr-2.5 text-xs focus:border-primary focus:outline-none"
               />
             </div>
 
@@ -451,7 +451,7 @@ export function AddBookModal({
               type="button"
               disabled={iaLoading || submitting || !isbn.trim()}
               onClick={() => void runAiLookup({ isbn: isbn.trim() })}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-primary/35 bg-background px-3 text-xs font-medium text-primary transition hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-primary/35 bg-background px-2.5 text-xs font-medium text-primary transition hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span>Lire ISBN</span>
             </button>
@@ -460,7 +460,7 @@ export function AddBookModal({
               type="button"
               disabled={iaLoading || submitting}
               onClick={() => (cameraActive ? stopCamera() : setCameraActive(true))}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-input bg-background px-3 text-xs font-medium text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
             >
               <span>{cameraActive ? "Fermer caméra" : "Scanner ISBN"}</span>
             </button>
@@ -483,8 +483,8 @@ export function AddBookModal({
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="min-w-0 space-y-4">
-          <div className="min-w-0">
+        <form onSubmit={handleSubmit} className="min-w-0 max-w-full space-y-4">
+          <div className="min-w-0 max-w-full">
             <label htmlFor="book-title" className="mb-1 block text-xs font-medium">
               Titre <span className="text-destructive">*</span>
             </label>
@@ -495,12 +495,12 @@ export function AddBookModal({
               value={titre}
               onChange={(e) => setTitre(e.target.value)}
               placeholder="Ex. Nóta"
-              className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+              className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
             />
           </div>
 
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <div className="min-w-0">
+          <div className="grid min-w-0 max-w-full gap-4 sm:grid-cols-2">
+            <div className="min-w-0 max-w-full">
               <label htmlFor="book-author" className="mb-1 block text-xs font-medium">
                 Auteur <span className="text-destructive">*</span>
               </label>
@@ -508,7 +508,7 @@ export function AddBookModal({
                 id="book-author"
                 value={auteurMode}
                 onChange={(e) => setAuteurMode(e.target.value)}
-                className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
               >
                 {auteurs.map((a) => (
                   <option key={a.slug} value={a.slug}>
@@ -524,12 +524,12 @@ export function AddBookModal({
                   value={auteurNom}
                   onChange={(e) => setAuteurNom(e.target.value)}
                   placeholder="Prénom et nom de l'auteur"
-                  className="mt-2 h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                  className="mt-2 h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
                 />
               )}
             </div>
 
-            <div className="min-w-0">
+            <div className="min-w-0 max-w-full">
               <label htmlFor="book-category" className="mb-1 block text-xs font-medium">
                 Catégorie
               </label>
@@ -537,7 +537,7 @@ export function AddBookModal({
                 id="book-category"
                 value={categorieMode}
                 onChange={(e) => setCategorieMode(e.target.value)}
-                className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
               >
                 {categories.map((c) => (
                   <option key={c.slug} value={c.slug}>
@@ -553,14 +553,14 @@ export function AddBookModal({
                   value={categorieLibelle}
                   onChange={(e) => setCategorieLibelle(e.target.value)}
                   placeholder="Ex. Policier, Thriller, Roman..."
-                  className="mt-2 h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                  className="mt-2 h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
                 />
               )}
             </div>
           </div>
 
-          <div className="grid min-w-0 gap-4 sm:grid-cols-3">
-            <div className="min-w-0">
+          <div className="grid min-w-0 max-w-full gap-4 sm:grid-cols-3">
+            <div className="min-w-0 max-w-full">
               <label htmlFor="book-edition" className="mb-1 block text-xs font-medium">
                 Édition
               </label>
@@ -568,7 +568,7 @@ export function AddBookModal({
                 id="book-edition"
                 value={editionMode}
                 onChange={(e) => setEditionMode(e.target.value)}
-                className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
               >
                 <option value="">Non précisée</option>
                 {editions.map((ed) => (
@@ -585,12 +585,12 @@ export function AddBookModal({
                   value={editionNom}
                   onChange={(e) => setEditionNom(e.target.value)}
                   placeholder="Nom de l'édition"
-                  className="mt-2 h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                  className="mt-2 h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
                 />
               )}
             </div>
 
-            <div className="min-w-0">
+            <div className="min-w-0 max-w-full">
               <label htmlFor="book-year" className="mb-1 block text-xs font-medium">
                 Année
               </label>
@@ -602,11 +602,11 @@ export function AddBookModal({
                 value={anneeParution}
                 onChange={(e) => setAnneeParution(e.target.value)}
                 placeholder="2026"
-                className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
               />
             </div>
 
-            <div className="min-w-0">
+            <div className="min-w-0 max-w-full">
               <label htmlFor="book-isbn-field" className="mb-1 block text-xs font-medium">
                 ISBN
               </label>
@@ -616,12 +616,12 @@ export function AddBookModal({
                 value={isbn}
                 onChange={(e) => setIsbn(e.target.value)}
                 placeholder="9791041430185"
-                className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="min-w-0">
+          <div className="min-w-0 max-w-full">
             <label htmlFor="book-cover" className="mb-1 block text-xs font-medium">
               URL de couverture (optionnel)
             </label>
@@ -631,11 +631,11 @@ export function AddBookModal({
               value={couvertureUrl}
               onChange={(e) => setCouvertureUrl(e.target.value)}
               placeholder="https://..."
-              className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+              className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
             />
           </div>
 
-          <div className="min-w-0">
+          <div className="min-w-0 max-w-full">
             <label htmlFor="book-summary" className="mb-1 block text-xs font-medium">
               Résumé / Notes
             </label>
@@ -645,7 +645,7 @@ export function AddBookModal({
               value={resume}
               onChange={(e) => setResume(e.target.value)}
               placeholder="Quelques mots sur l'histoire ou ton ressenti..."
-              className="w-full min-w-0 rounded-lg border border-input bg-background p-3 text-sm focus:border-primary focus:outline-none"
+              className="w-full max-w-full min-w-0 rounded-lg border border-input bg-background p-3 text-sm focus:border-primary focus:outline-none"
             />
           </div>
 
@@ -664,16 +664,16 @@ export function AddBookModal({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                   <span>Enregistrement...</span>
                 </>
               ) : (
                 <>
-                  <BookPlus className="h-3.5 w-3.5" />
+                  <BookPlus className="h-3.5 w-3.5 shrink-0" />
                   <span>Ajouter à la bibliothèque</span>
                 </>
               )}
