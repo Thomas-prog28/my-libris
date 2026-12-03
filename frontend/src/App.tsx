@@ -37,6 +37,7 @@ import {
   type Membre,
 } from "./lib/members-api";
 import { cn } from "./lib/utils";
+import { ResumeModal } from "./components/ResumeModal";
 
 const FILTRES_VIDES: FiltresActifs = {
   q: "",
@@ -87,6 +88,12 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   const [editingBook, setEditingBook] = useState<LivreMembre | null>(null);
+  const [resumeModalLivre, setResumeModalLivre] = useState<{
+    title: string;
+    author?: string;
+    edition?: string;
+    summary: string;
+  } | null>(null);
 
   const handleChangeDisplayMode = (mode: BookDisplayMode) => {
     setDisplayMode(mode);
@@ -551,21 +558,38 @@ export function App() {
                 <div className="space-y-8">
                   {livres.length > 0 && (
                     <div className={gridClasses}>
-                      {livres.map((livre, index) => (
-                        <BookCard
-                          key={livre.id}
-                          index={index}
-                          title={livre.titre}
-                          author={livre.auteur.nomComplet ?? "Auteur inconnu"}
-                          category={livre.categorie.libelle ?? "Sans catégorie"}
-                          edition={livre.edition?.nom ?? "Édition non précisée"}
-                          summary={livre.resume ?? "Aucun résumé disponible pour cet ouvrage."}
-                          coverUrl={livre.couvertureUrl}
-                          variant="owned"
-                          displayMode={displayMode}
-                          onEdit={() => setEditingBook(livre)}
-                        />
-                      ))}
+                      {livres.map((livre, index) => {
+                        const auteurLabel = livre.auteur.nomComplet ?? "Auteur inconnu";
+                        const editionLabel = livre.edition?.nom ?? "Édition non précisée";
+                        const resumeTexte = livre.resume?.trim() ?? "";
+
+                        return (
+                          <BookCard
+                            key={livre.id}
+                            index={index}
+                            title={livre.titre}
+                            author={auteurLabel}
+                            category={livre.categorie.libelle ?? "Sans catégorie"}
+                            edition={editionLabel}
+                            summary={resumeTexte || "Aucun résumé disponible pour cet ouvrage."}
+                            coverUrl={livre.couvertureUrl}
+                            variant="owned"
+                            displayMode={displayMode}
+                            onEdit={() => setEditingBook(livre)}
+                            onOpenResume={
+                              resumeTexte
+                                ? () =>
+                                  setResumeModalLivre({
+                                    title: livre.titre,
+                                    author: auteurLabel,
+                                    edition: editionLabel,
+                                    summary: resumeTexte,
+                                  })
+                                : undefined
+                            }
+                          />
+                        );
+                      })}
                     </div>
                   )}
 
@@ -650,6 +674,14 @@ export function App() {
           onSave={handleUpdateBook}
         />
       )}
+
+      <ResumeModal
+        isOpen={resumeModalLivre !== null}
+        titre={resumeModalLivre?.title ?? ""}
+        auteurNom={resumeModalLivre?.author}
+        resume={resumeModalLivre?.summary ?? ""}
+        onClose={() => setResumeModalLivre(null)}
+      />
     </div>
   );
 }

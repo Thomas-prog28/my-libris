@@ -17,6 +17,7 @@ interface BookCardProps {
     onEdit?: () => void;
     onRemove?: () => void;
     onAddMissing?: () => void;
+    onOpenResume?: () => void;
 }
 
 export function BookCard({
@@ -32,6 +33,7 @@ export function BookCard({
     onEdit,
     onRemove,
     onAddMissing,
+    onOpenResume,
 }: BookCardProps) {
     const isMissing = variant === "missing";
     const isCompact = displayMode === "miniatures";
@@ -171,9 +173,20 @@ export function BookCard({
                 </div>
 
                 {summary ? (
-                    <p className="line-clamp-1 text-xs text-muted-foreground">
-                        {summary}
-                    </p>
+                    onOpenResume ? (
+                        <button
+                            type="button"
+                            onClick={onOpenResume}
+                            title="Lire le résumé complet"
+                            className="line-clamp-1 cursor-pointer text-left text-xs text-muted-foreground underline decoration-primary/50 underline-offset-2 transition-colors hover:text-primary"
+                        >
+                            {summary}
+                        </button>
+                    ) : (
+                        <p className="line-clamp-1 text-xs text-muted-foreground">
+                            {summary}
+                        </p>
+                    )
                 ) : null}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
@@ -261,9 +274,20 @@ export function BookCard({
                     {title}
                 </h3>
 
-                <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-                    {summary}
-                </p>
+                {onOpenResume ? (
+                    <button
+                        type="button"
+                        onClick={onOpenResume}
+                        title="Lire le résumé complet"
+                        className="mt-2 line-clamp-3 cursor-pointer text-left text-sm leading-relaxed text-muted-foreground underline decoration-primary/50 underline-offset-2 transition-colors hover:text-primary"
+                    >
+                        {summary}
+                    </button>
+                ) : (
+                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+                        {summary}
+                    </p>
+                )}
 
                 <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span
