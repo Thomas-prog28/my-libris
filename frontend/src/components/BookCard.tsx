@@ -1,4 +1,4 @@
-import { List, Plus, Trash2 } from "lucide-react";
+import { List, Pencil, Plus, Trash2 } from "lucide-react";
 import { BookCover } from "./BookCover";
 import { cn } from "../lib/utils";
 
@@ -14,6 +14,7 @@ interface BookCardProps {
     variant?: "owned" | "missing";
     displayMode?: BookDisplayMode;
     index?: number;
+    onEdit?: () => void;
     onRemove?: () => void;
     onAddMissing?: () => void;
 }
@@ -28,6 +29,7 @@ export function BookCard({
     variant = "owned",
     displayMode = "vignettes",
     index = 0,
+    onEdit,
     onRemove,
     onAddMissing,
 }: BookCardProps) {
@@ -68,7 +70,7 @@ export function BookCard({
                     </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                     <span
                         className={cn(
                             "genre-pill hidden sm:inline-flex",
@@ -86,6 +88,17 @@ export function BookCard({
                         >
                             <Plus className="h-3.5 w-3.5" />
                             Ajouter
+                        </button>
+                    ) : null}
+
+                    {!isMissing && onEdit ? (
+                        <button
+                            type="button"
+                            onClick={onEdit}
+                            aria-label={`Modifier ${title}`}
+                            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-primary sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                            <Pencil className="h-3.5 w-3.5" />
                         </button>
                     ) : null}
 
@@ -130,15 +143,30 @@ export function BookCard({
                         </h3>
                     </div>
 
-                    {!isMissing && onRemove ? (
-                        <button
-                            type="button"
-                            onClick={onRemove}
-                            aria-label={`Retirer ${title} de la bibliothèque`}
-                            className="-mr-1 -mt-0.5 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        >
-                            <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                    {!isMissing && (onEdit || onRemove) ? (
+                        <div className="-mr-1 -mt-0.5 flex shrink-0 items-center gap-0.5">
+                            {onEdit ? (
+                                <button
+                                    type="button"
+                                    onClick={onEdit}
+                                    aria-label={`Modifier ${title}`}
+                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-primary sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                            ) : null}
+
+                            {onRemove ? (
+                                <button
+                                    type="button"
+                                    onClick={onRemove}
+                                    aria-label={`Retirer ${title} de la bibliothèque`}
+                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                            ) : null}
+                        </div>
                     ) : null}
                 </div>
 
@@ -202,15 +230,30 @@ export function BookCard({
                         <span className="edition-name">{edition}</span>
                     </p>
 
-                    {!isMissing && onRemove ? (
-                        <button
-                            type="button"
-                            onClick={onRemove}
-                            aria-label={`Retirer ${title} de la bibliothèque`}
-                            className="-mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        >
-                            <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                    {!isMissing && (onEdit || onRemove) ? (
+                        <div className="-mr-1 -mt-1 flex shrink-0 items-center gap-0.5">
+                            {onEdit ? (
+                                <button
+                                    type="button"
+                                    onClick={onEdit}
+                                    aria-label={`Modifier ${title}`}
+                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-primary sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                            ) : null}
+
+                            {onRemove ? (
+                                <button
+                                    type="button"
+                                    onClick={onRemove}
+                                    aria-label={`Retirer ${title} de la bibliothèque`}
+                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                            ) : null}
+                        </div>
                     ) : null}
                 </div>
 

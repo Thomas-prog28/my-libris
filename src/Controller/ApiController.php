@@ -833,6 +833,220 @@ final class ApiController extends AbstractController
         ], 201);
     }
 
+    #[Route('/membres/{slug}/livres/{id}', name: 'membre_livre_update', methods: ['PATCH', 'PUT'])]
+    public function modifierLivreMembre(
+        #[MapEntity(mapping: ['slug' => 'slug'])] Membre $membre,
+        Livre $livre,
+        Request $request,
+        LivreRepository $livreRepository,
+        AuteurRepository $auteurRepository,
+        CategorieRepository $categorieRepository,
+        EditionRepository $editionRepository,
+    ): JsonResponse {
+        if ($livre->getMembre()?->getId() !== $membre->getId()) {
+            return $this->json(['error' => 'Ce livre n’appartient pas à ce membre.'], 404);
+        }
+
+        $payload = json_decode($request->getContent(), true);
+        if (!is_array($payload)) {
+            return $this->json(['error' => 'Corps JSON invalide.'], 400);
+        }
+
+        $titre = $livre->getTitre() ?? '';
+        if (array_key_exists('titre', $payload)) {
+            $titre = is_string($payload['titre']) ? trim($payload['titre']) : '';
+            if ($titre === '') {
+                return $this->json(['error' => 'Le titre du livre est obligatoire.'], 400);
+            }
+            $livre->setTitre($titre);
+        }
+
+        $auteur = $livre->getAuteur();
+        if (!empty($payload['auteurSlug']) && is_string($payload['auteurSlug'])) {
+            $trouve = $auteurRepository->findOneBy(['slug' => trim($payload['auteurSlug'])]);
+            if ($trouve instanceof Auteur) {
+                $auteur = $trouve;
+            }
+        } elseif (!empty($payload['auteurId']) && is_numeric($payload['auteurId'])) {
+            $trouve = $auteurRepository->find((int) $payload['auteurId']);
+            if ($trouve instanceof Auteur) {
+                $auteur = $trouve;
+            }
+        } elseif (array_key_exists('auteurNom', $payload) && is_string($payload['auteurNom'])) {
+            $auteurNom = trim($payload['auteurNom']);
+            if ($auteurNom === '') {
+                return $this->json(['error' => "L'auteur est obligatoire."], 400);
+            }
+            $trouve = $auteurRepository->findOneBy(['nomComplet' => $auteurNom]);
+            if (!$trouve instanceof Auteur) {
+                $slugAuteur = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $auteurNom) ?: $auteurNom), '-'));
+                if ($slugAuteur === '') {
+                    $slugAuteur = 'auteur-' . uniqid();
+                }
+                $trouve = (new Auteur())
+                    ->setNomComplet($auteurNom)
+                    ->setSlug($slugAuteur);
+                $this->entityManager->persist($trouve);
+            }
+            $auteur = $trouve;
+        }
+        if ($auteur instanceof Auteur) {
+            $livre->setAuteur($auteur);
+        }
+
+        $categorie = $livre->getCategorie();
+        if (!empty($payload['categorieSlug']) && is_string($payload['categorieSlug'])) {
+            $trouve = $categorieRepository->findOneBy(['slug' => trim($payload['categorieSlug'])]);
+            if ($trouve instanceof Categorie) {
+                $categorie = $trouve;
+            }
+        } elseif (!empty($payload['categorieId']) && is_numeric($payload['categorieId'])) {
+            $trouve = $categorieRepository->find((int) $payload['categorieId']);
+            if ($trouve instanceof Categorie) {
+                $categorie = $trouve;
+            }
+        } elseif (array_key_exists('categorieLibelle', $payload) && is_string($payload['categorieLibelle'])) {
+            $categorieLibelle = trim($payload['categorieLibelle']);
+            if ($categorieLibelle !== '') {
+                $slugCategorie = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $categorieLibelle) ?: $categorieLibelle), '-'));
+                if ($slugCategorie === '') {
+                    $slugCategorie = 'categorie-' . uniqid();
+                }
+                $trouve = $categorieRepository->findOneBy(['slug' => $slugCategorie]);
+                if (!$trouve instanceof Categorie) {
+                    $trouve = (new Categorie())
+                        ->setLibelle($categorieLibelle)
+                        ->setSlug($slugCategorie);
+                    $this->entityManager->persist($trouve);
+                }
+                $categorie = $trouve;
+            }
+        }
+        if ($categorie instanceof Categorie) {
+            $livre->setCategorie($categorie);
+        }
+
+        if (array_key_exists('editionSlug', $payload) || array_key_exists('editionId', $payload) || array_key_exists('editionNom', $payload)) {
+            $edition = null;
+            if (!empty($payload['editionSlug']) && is_string($payload['editionSlug'])) {
+                $edition = $editionRepository->findOneBy(['slug' => trim($payload['editionSlug'])]);
+            } elseif (!empty($payload['editionId']) && is_numeric($payload['editionId'])) {
+                $edition = $editionRepository->find((int) $payload['editionId']);
+            } elseif (!empty($payload['editionNom']) && is_string($payload['editionNom'])) {
+                $editionNom = trim($payload['editionNom']);
+                if ($editionNom !== '') {
+                    $edition = $editionRepository->findOneBy(['nom' => $editionNom]);
+                    if (!$edition instanceof Edition) {
+                        $slugEdition = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $editionNom) ?: $editionNom), '-'));
+                        if ($slugEdition === '') {
+                            $slugEdition = 'edition-' . uniqid();
+                        }
+                        $edition = (new Edition())
+                            ->setNom($editionNom)
+                            ->setSlug($slugEdition);
+                        $this->entityManager->persist($edition);
+                    }
+                }
+            }
+            $livre->setEdition($edition);
+        }
+
+        if (array_key_exists('isbn', $payload)) {
+            $isbn = is_string($payload['isbn']) && trim($payload['isbn']) !== ''
+                ? strtoupper(trim($payload['isbn']))
+                : null;
+            $livre->setIsbn($isbn);
+        } else {
+            $isbn = $livre->getIsbn();
+        }
+
+        if (array_key_exists('anneeParution', $payload)) {
+            $anneeParution = null;
+            if ($payload['anneeParution'] !== null && $payload['anneeParution'] !== '' && is_numeric($payload['anneeParution'])) {
+                $anneeInt = (int) $payload['anneeParution'];
+                if ($anneeInt >= 1000 && $anneeInt <= 2100) {
+                    $anneeParution = $anneeInt;
+                }
+            }
+            $livre->setAnneeParution($anneeParution);
+        }
+
+        if (array_key_exists('couvertureUrl', $payload)) {
+            $couvertureUrl = is_string($payload['couvertureUrl']) && trim($payload['couvertureUrl']) !== ''
+                ? trim($payload['couvertureUrl'])
+                : null;
+            $livre->setCouvertureUrl($couvertureUrl);
+        }
+
+        if (array_key_exists('resume', $payload)) {
+            $resume = is_string($payload['resume']) && trim($payload['resume']) !== ''
+                ? trim($payload['resume'])
+                : null;
+            $livre->setResume($resume);
+        }
+
+        if (array_key_exists('notePerso', $payload)) {
+            $notePerso = is_string($payload['notePerso']) && trim($payload['notePerso']) !== ''
+                ? trim($payload['notePerso'])
+                : null;
+            $livre->setNotePerso($notePerso);
+        }
+
+        if ($auteur instanceof Auteur) {
+            $possedesAuteur = $livreRepository->findBy([
+                'membre' => $membre,
+                'auteur' => $auteur,
+            ]);
+            $titreNorm = $this->normalizeTitle($titre);
+            foreach ($possedesAuteur as $existant) {
+                if ($existant->getId() === $livre->getId()) {
+                    continue;
+                }
+                if ($isbn !== null && $existant->getIsbn() && strtoupper(trim($existant->getIsbn())) === $isbn) {
+                    return $this->json(['error' => 'Un autre livre avec cet ISBN existe déjà dans ta bibliothèque.'], 409);
+                }
+                if ($titreNorm !== '' && $this->normalizeTitle((string) $existant->getTitre()) === $titreNorm) {
+                    return $this->json(['error' => 'Un autre livre avec ce titre figure déjà dans ta bibliothèque.'], 409);
+                }
+            }
+        }
+
+        $this->entityManager->flush();
+
+        $categorieFinale = $livre->getCategorie();
+        $editionFinale = $livre->getEdition();
+        $auteurFinal = $livre->getAuteur();
+
+        return $this->json([
+            'livre' => [
+                'id' => $livre->getId(),
+                'titre' => $livre->getTitre(),
+                'resume' => $livre->getResume(),
+                'couvertureUrl' => $this->resolveCouvertureUrl($livre->getCouvertureUrl(), $livre->getIsbn()),
+                'isbn' => $livre->getIsbn(),
+                'anneeParution' => $livre->getAnneeParution(),
+                'notePerso' => $livre->getNotePerso(),
+                'dateAjout' => $livre->getDateAjout()?->format(\DateTimeInterface::ATOM),
+                'statut' => 'own',
+                'auteur' => $auteurFinal ? [
+                    'id' => $auteurFinal->getId(),
+                    'nomComplet' => $auteurFinal->getNomComplet(),
+                    'slug' => $auteurFinal->getSlug(),
+                ] : null,
+                'categorie' => $categorieFinale ? [
+                    'id' => $categorieFinale->getId(),
+                    'libelle' => $categorieFinale->getLibelle(),
+                    'slug' => $categorieFinale->getSlug(),
+                ] : null,
+                'edition' => $editionFinale ? [
+                    'id' => $editionFinale->getId(),
+                    'nom' => $editionFinale->getNom(),
+                    'slug' => $editionFinale->getSlug(),
+                ] : null,
+            ],
+        ]);
+    }
+
     #[Route('/membres/{slug}/livres/identifier-ia', name: 'membre_livre_identifier_ia', methods: ['POST'])]
     public function identifierLivreParIa(
         #[MapEntity(mapping: ['slug' => 'slug'])] Membre $membre,

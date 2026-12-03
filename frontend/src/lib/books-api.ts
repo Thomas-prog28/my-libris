@@ -185,6 +185,39 @@ export async function creerLivreMembre(
   return data.livre;
 }
 
+export async function modifierLivreMembre(
+  membreSlug: string,
+  livreId: number,
+  payload: Partial<NouveauLivrePayload>,
+): Promise<LivreMembre> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/membres/${encodeURIComponent(membreSlug)}/livres/${livreId}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+
+  const data = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    livre?: LivreMembre;
+  };
+
+  if (!response.ok || !data.livre) {
+    throw new Error(
+      typeof data?.error === "string"
+        ? data.error
+        : "Impossible de modifier ce livre.",
+    );
+  }
+
+  return data.livre;
+}
+
 export async function identifierLivreParIa(
   membreSlug: string,
   input: {

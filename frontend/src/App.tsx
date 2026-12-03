@@ -14,20 +14,22 @@ import { AddBookModal } from "./components/AddBookModal";
 import { BookCard, type BookDisplayMode } from "./components/BookCard";
 import { CreateMemberModal } from "./components/CreateMemberModal";
 import { DisplayModeToggle } from "./components/DisplayModeToggle";
-import {
-  FilterCapsuleDropdown,
-  type FilterCapsuleKey,
-} from "./components/FilterCapsuleDropdown";
-import { MemberCapsulePicker } from "./components/MemberCapsulePicker";
+import { EditBookModal } from "./components/EditBookModal";
 import {
   ajouterLivreDepuisExterne,
   creerLivreMembre,
   fetchLivresMembre,
+  modifierLivreMembre,
   type FiltresActifs,
   type LivreMembre,
   type LivreNonPossede,
   type NouveauLivrePayload,
 } from "./lib/books-api";
+import {
+  FilterCapsuleDropdown,
+  type FilterCapsuleKey,
+} from "./components/FilterCapsuleDropdown";
+import { MemberCapsulePicker } from "./components/MemberCapsulePicker";
 import {
   fetchMembres,
   getStoredMemberSlug,
@@ -84,11 +86,30 @@ export function App() {
   const [loadingLivres, setLoadingLivres] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [editingBook, setEditingBook] = useState<LivreMembre | null>(null);
+
   const handleChangeDisplayMode = (mode: BookDisplayMode) => {
     setDisplayMode(mode);
     if (typeof window !== "undefined") {
       window.localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, mode);
     }
+  };
+
+  const handleUpdateBook = async (
+    livreId: number,
+    payload: Partial<NouveauLivrePayload>,
+  ) => {
+    if (!activeSlug) return;
+
+    setError(null);
+    const livreModifie = await modifierLivreMembre(activeSlug, livreId, payload);
+
+    setLivres((prev) =>
+      prev.map((item) => (item.id === livreId ? livreModifie : item)),
+    );
+    setAllLivres((prev) =>
+      prev.map((item) => (item.id === livreId ? livreModifie : item)),
+    );
   };
 
   useEffect(() => {
@@ -542,6 +563,7 @@ export function App() {
                           coverUrl={livre.couvertureUrl}
                           variant="owned"
                           displayMode={displayMode}
+                          onEdit={() => setEditingBook(livre)}
                         />
                       ))}
                     </div>
@@ -615,6 +637,17 @@ export function App() {
           editions={optionsFiltres.editions}
           onClose={() => setIsAddModalOpen(false)}
           onSubmit={handleCreateBook}
+        />
+      )}
+
+      {activeMembre && (
+        <EditBookModal
+          livre={editingBook}
+          auteurs={optionsFiltres.auteurs}
+          categories={optionsFiltres.categories}
+          editions={optionsFiltres.editions}
+          onClose={() => setEditingBook(null)}
+          onSave={handleUpdateBook}
         />
       )}
     </div>
