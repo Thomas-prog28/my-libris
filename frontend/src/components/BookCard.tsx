@@ -116,13 +116,21 @@ export function BookCard({
         return (
             <article
                 style={{ animationDelay: `${Math.min(index * 20, 150)}ms` }}
-                className={cardClass(isMissing, "flex items-center justify-between gap-3 px-4 py-2.5")}
+                className={cardClass(
+                    isMissing,
+                    "flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3",
+                )}
             >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <List className="h-4 w-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-                    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <h3 className="truncate font-serif text-base font-semibold text-foreground">{title}</h3>
-                        <span className="truncate text-xs text-muted-foreground">
+                <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                    <List
+                        className="mt-1 h-4 w-4 shrink-0 text-muted-foreground/70 sm:mt-0"
+                        aria-hidden="true"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
+                        <h3 className="font-serif text-base font-semibold leading-snug text-foreground sm:truncate">
+                            {title}
+                        </h3>
+                        <span className="text-xs text-muted-foreground sm:truncate">
                             {author}
                             <span aria-hidden="true" className="mx-1 opacity-45">·</span>
                             <span className="edition-name">{edition}</span>
@@ -130,12 +138,19 @@ export function BookCard({
                     </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5">
-                    <span className={cn("genre-pill hidden sm:inline-flex", isMissing && "opacity-80")}>
+                <div className="flex items-center justify-between gap-2 pl-7 sm:shrink-0 sm:justify-end sm:gap-1.5 sm:pl-0">
+                    <span
+                        className={cn(
+                            "genre-pill px-2 py-0.5 text-[11px] sm:px-3 sm:py-1 sm:text-xs",
+                            isMissing && "opacity-80",
+                        )}
+                    >
                         {category}
                     </span>
-                    {isMissing && <AddMissingButton onClick={onAddMissing} label="Ajouter" />}
-                    <BookCardActions title={title} hidden={isMissing} onEdit={onEdit} onRemove={onRemove} />
+                    <div className="flex shrink-0 items-center gap-1.5">
+                        {isMissing && <AddMissingButton onClick={onAddMissing} label="Ajouter" />}
+                        <BookCardActions title={title} hidden={isMissing} onEdit={onEdit} onRemove={onRemove} />
+                    </div>
                 </div>
             </article>
         );

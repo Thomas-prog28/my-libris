@@ -136,16 +136,18 @@ html, body, #root {
   --hero-grad-end: #b5612c;
 }
 
-.genre-pill {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 9999px;
-  background-color: var(--genre-pill-bg);
-  padding: 0.25rem 0.75rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
-  font-weight: 500;
-  color: var(--genre-pill-text);
+@layer components {
+  .genre-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9999px;
+    background-color: var(--genre-pill-bg);
+    padding: 0.25rem 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--genre-pill-text);
+  }
 }
 
 .edition-name {
