@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookPlus,
   Building2,
@@ -86,6 +86,7 @@ export function App() {
 
   const [loadingLivres, setLoadingLivres] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const switcherRef = useRef<HTMLElement>(null);
 
   const [editingBook, setEditingBook] = useState<LivreMembre | null>(null);
   const [resumeModalLivre, setResumeModalLivre] = useState<{
@@ -124,6 +125,29 @@ export function App() {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  useEffect(() => {
+    if (!openSwitcher) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (switcherRef.current && !switcherRef.current.contains(event.target as Node)) {
+        setOpenSwitcher(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenSwitcher(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openSwitcher]);
 
   useEffect(() => {
     setLoadingMembres(true);
@@ -310,6 +334,7 @@ export function App() {
 
           {screen === "library" && activeMembre && (
             <nav
+              ref={switcherRef}
               aria-label="Changer de membre"
               onMouseEnter={() => {
                 if (window.matchMedia("(hover: hover)").matches && otherMembres.length > 0) {
