@@ -279,9 +279,9 @@ export function App() {
     optionsFiltres.auteurs.find((a) => a.slug === filtres.auteur) ?? null;
 
   const gridClasses = cn(
-    "relative z-10 grid",
+    "relative z-10 grid grid-cols-1",
     displayMode === "liste"
-      ? "grid-cols-1 gap-2"
+      ? "gap-2"
       : displayMode === "miniatures"
         ? "gap-3 sm:grid-cols-2 lg:grid-cols-3"
         : "gap-4 md:grid-cols-2",

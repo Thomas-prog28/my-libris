@@ -25,7 +25,7 @@ const ACTION_BTN =
 
 function cardClass(isMissing: boolean, layoutClass: string) {
     return cn(
-        "book-reveal group rounded-xl border transition-colors duration-200",
+        "book-reveal group w-full min-w-0 max-w-full rounded-xl border transition-colors duration-200",
         isMissing
             ? "border-dashed border-border bg-card/70 hover:border-pop/50 hover:bg-muted/50"
             : "border-border/80 bg-card hover:border-primary/40",
@@ -153,7 +153,7 @@ export function BookCard({
     );
 
     const summaryClass = cn(
-        "text-muted-foreground",
+        "min-w-0 max-w-full break-words text-muted-foreground",
         isCompact ? "line-clamp-1 text-xs" : "mt-2 line-clamp-3 text-sm leading-relaxed",
     );
 
