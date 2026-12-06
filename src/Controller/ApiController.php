@@ -14,16 +14,15 @@ use App\Repository\EditionRepository;
 use App\Repository\LivreCatalogueExterneRepository;
 use App\Repository\LivreRepository;
 use App\Repository\MembreRepository;
+use App\Service\CoverService;
 use App\Service\GeminiBibliographieService;
 use Doctrine\ORM\EntityManagerInterface;
-use Psr\Cache\CacheItemInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Component\String\Slugger\SluggerInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 #[Route('/api', name: 'api_')]
@@ -31,11 +30,10 @@ final class ApiController extends AbstractController
 {
     public function __construct(
         private readonly HttpClientInterface $httpClient,
-        private readonly CacheInterface $cache,
         private readonly EntityManagerInterface $entityManager,
         private readonly GeminiBibliographieService $geminiBibliographieService,
-        #[Autowire('%kernel.project_dir%')]
-        private readonly string $projectDir,
+        private readonly CoverService $coverService,
+        private readonly SluggerInterface $slugger,
     ) {}
 
     #[Route('/membres', name: 'membres_create', methods: ['POST'])]
@@ -60,13 +58,7 @@ final class ApiController extends AbstractController
             return $this->json(['error' => 'Le prénom ne doit pas dépasser 80 caractères.'], 400);
         }
 
-        $baseSlug = strtolower(trim(
-            (string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $prenom) ?: $prenom),
-            '-'
-        ));
-        if ($baseSlug === '') {
-            $baseSlug = 'membre';
-        }
+        $baseSlug = $this->slugify($prenom) ?: 'membre';
         $baseSlug = mb_substr($baseSlug, 0, 90);
 
         $slug = $baseSlug;
@@ -116,161 +108,46 @@ final class ApiController extends AbstractController
         ], 201);
     }
 
-    private function fetchGoogleBooksCoverUrl(string $isbn): ?string
+    private function slugify(string $value): string
     {
-        $cacheKey = 'google_book_cover_' . $isbn;
-
-        return $this->cache->get($cacheKey, function (CacheItemInterface $item) use ($isbn): ?string {
-            $item->expiresAfter(60 * 60 * 24 * 30); // 30 jours
-
-            try {
-                $response = $this->httpClient->request(
-                    'GET',
-                    'https://www.googleapis.com/books/v1/volumes',
-                    [
-                        'query' => ['q' => 'isbn:' . $isbn],
-                        'timeout' => 2.5,
-                    ]
-                );
-
-                if ($response->getStatusCode() !== 200) {
-                    return null;
-                }
-
-                $data = $response->toArray(false);
-                $links = $data['items'][0]['volumeInfo']['imageLinks'] ?? [];
-
-                $cover = $links['thumbnail']
-                    ?? $links['smallThumbnail']
-                    ?? $links['medium']
-                    ?? $links['large']
-                    ?? null;
-
-                if (!is_string($cover) || trim($cover) === '') {
-                    return null;
-                }
-
-                return preg_replace('/^http:/i', 'https:', trim($cover));
-            } catch (\Throwable) {
-                return null;
-            }
-        });
+        return $this->slugger->slug($value)->lower()->toString();
     }
 
-    private function saveUploadedCoverImage(
-        string $membreSlug,
-        string $base64Data,
-        string $mimeType,
-        ?string $oldCouvertureUrl = null,
-    ): ?string {
-        $raw = trim($base64Data);
-        if ($raw === '') {
-            return null;
-        }
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeLivre(Livre $livre): array
+    {
+        $auteur = $livre->getAuteur();
+        $categorie = $livre->getCategorie();
+        $edition = $livre->getEdition();
 
-        if (str_contains($raw, ',')) {
-            $parts = explode(',', $raw, 2);
-            $raw = $parts[1] ?? '';
-        }
-
-        $allowedMimes = [
-            'image/jpeg' => 'jpg',
-            'image/jpg' => 'jpg',
-            'image/pjpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
+        return [
+            'id' => $livre->getId(),
+            'titre' => $livre->getTitre(),
+            'resume' => $livre->getResume(),
+            'couvertureUrl' => $this->coverService->resolveCouvertureUrl($livre->getCouvertureUrl(), $livre->getIsbn()),
+            'isbn' => $livre->getIsbn(),
+            'anneeParution' => $livre->getAnneeParution(),
+            'notePerso' => $livre->getNotePerso(),
+            'dateAjout' => $livre->getDateAjout()?->format(\DateTimeInterface::ATOM),
+            'statut' => 'own',
+            'auteur' => $auteur ? [
+                'id' => $auteur->getId(),
+                'nomComplet' => $auteur->getNomComplet(),
+                'slug' => $auteur->getSlug(),
+            ] : null,
+            'categorie' => $categorie ? [
+                'id' => $categorie->getId(),
+                'libelle' => $categorie->getLibelle(),
+                'slug' => $categorie->getSlug(),
+            ] : null,
+            'edition' => $edition ? [
+                'id' => $edition->getId(),
+                'nom' => $edition->getNom(),
+                'slug' => $edition->getSlug(),
+            ] : null,
         ];
-        $cleanMime = strtolower(trim($mimeType));
-        if (!isset($allowedMimes[$cleanMime])) {
-            return null;
-        }
-
-        $binary = base64_decode($raw, true);
-        if ($binary === false || strlen($binary) < 200 || strlen($binary) > 5 * 1024 * 1024) {
-            return null;
-        }
-
-        $safeSlug = preg_replace('/[^a-z0-9_-]/', '', strtolower($membreSlug)) ?: 'membre';
-        $relativeDir = 'uploads/covers/' . $safeSlug;
-        $targetDir = rtrim($this->projectDir, '/') . '/public/' . $relativeDir;
-
-        if (!is_dir($targetDir) && !@mkdir($targetDir, 0775, true) && !is_dir($targetDir)) {
-            return null;
-        }
-
-        $filename = bin2hex(random_bytes(10)) . '.' . $allowedMimes[$cleanMime];
-        $targetFile = $targetDir . '/' . $filename;
-
-        if (@file_put_contents($targetFile, $binary) === false) {
-            return null;
-        }
-
-        $this->deleteLocalCoverIfUnused($oldCouvertureUrl);
-
-        return '/' . $relativeDir . '/' . $filename;
-    }
-
-    private function deleteLocalCoverIfUnused(?string $couvertureUrl): void
-    {
-        if ($couvertureUrl === null || !str_starts_with($couvertureUrl, '/uploads/covers/')) {
-            return;
-        }
-
-        $relative = ltrim($couvertureUrl, '/');
-        $fullPath = realpath(rtrim($this->projectDir, '/') . '/public/' . $relative);
-        $uploadsRoot = realpath(rtrim($this->projectDir, '/') . '/public/uploads/covers');
-
-        if (
-            $fullPath !== false
-            && $uploadsRoot !== false
-            && str_starts_with($fullPath, $uploadsRoot . DIRECTORY_SEPARATOR)
-            && is_file($fullPath)
-        ) {
-            @unlink($fullPath);
-        }
-    }
-
-    private function resolveCouvertureUrl(?string $couvertureUrl, ?string $isbn): ?string
-    {
-        if ($couvertureUrl !== null && trim($couvertureUrl) !== '') {
-            $trimmed = trim($couvertureUrl);
-
-            if (str_starts_with($trimmed, '/uploads/covers/')) {
-                $fullPath = realpath(rtrim($this->projectDir, '/') . '/public/' . ltrim($trimmed, '/'));
-                $uploadsRoot = realpath(rtrim($this->projectDir, '/') . '/public/uploads/covers');
-                if (
-                    $fullPath !== false
-                    && $uploadsRoot !== false
-                    && str_starts_with($fullPath, $uploadsRoot . DIRECTORY_SEPARATOR)
-                    && is_file($fullPath)
-                ) {
-                    return $trimmed;
-                }
-            } elseif (preg_match('/^https?:\/\//i', $trimmed)) {
-                $httpsUrl = (string) preg_replace('/^http:/i', 'https:', $trimmed);
-                if ($this->geminiBibliographieService->findCoverUrl('', '', null, $httpsUrl) !== null) {
-                    return $httpsUrl;
-                }
-            }
-        }
-
-        if ($isbn !== null && trim($isbn) !== '') {
-            $cleanIsbn = strtoupper((string) preg_replace('/[^0-9Xx]/', '', $isbn));
-            if ($cleanIsbn !== '') {
-                $googleCover = $this->fetchGoogleBooksCoverUrl($cleanIsbn);
-                if ($googleCover !== null) {
-                    return $googleCover;
-                }
-
-                $olUrl = sprintf('https://covers.openlibrary.org/b/isbn/%s-L.jpg?default=false', $cleanIsbn);
-                $checked = $this->geminiBibliographieService->findCoverUrl('', '', $cleanIsbn, $olUrl);
-                if ($checked !== null) {
-                    return $checked;
-                }
-            }
-        }
-
-        return null;
     }
 
     private function normalizeTitle(string $titre): string
@@ -459,7 +336,7 @@ final class ApiController extends AbstractController
                 'titre' => $ext->getTitre(),
                 'anneeParution' => $ext->getAnneeParution(),
                 'isbn' => $ext->getIsbn(),
-                'couvertureUrl' => $this->resolveCouvertureUrl($ext->getCouvertureUrl(), $ext->getIsbn()),
+                'couvertureUrl' => $this->coverService->resolveCouvertureUrl($ext->getCouvertureUrl(), $ext->getIsbn()),
                 'source' => $ext->getSource(),
                 'auteur' => [
                     'id' => $auteur->getId(),
@@ -536,35 +413,7 @@ final class ApiController extends AbstractController
         /** @var Livre[] $livres */
         $livres = $qb->getQuery()->getResult();
 
-        $livresData = [];
-        foreach ($livres as $livre) {
-            $livresData[] = [
-                'id' => $livre->getId(),
-                'titre' => $livre->getTitre(),
-                'resume' => $livre->getResume(),
-                'couvertureUrl' => $this->resolveCouvertureUrl($livre->getCouvertureUrl(), $livre->getIsbn()),
-                'isbn' => $livre->getIsbn(),
-                'anneeParution' => $livre->getAnneeParution(),
-                'notePerso' => $livre->getNotePerso(),
-                'dateAjout' => $livre->getDateAjout()?->format(\DateTimeInterface::ATOM),
-                'statut' => 'own',
-                'auteur' => [
-                    'id' => $livre->getAuteur()?->getId(),
-                    'nomComplet' => $livre->getAuteur()?->getNomComplet(),
-                    'slug' => $livre->getAuteur()?->getSlug(),
-                ],
-                'categorie' => [
-                    'id' => $livre->getCategorie()?->getId(),
-                    'libelle' => $livre->getCategorie()?->getLibelle(),
-                    'slug' => $livre->getCategorie()?->getSlug(),
-                ],
-                'edition' => $livre->getEdition() ? [
-                    'id' => $livre->getEdition()->getId(),
-                    'nom' => $livre->getEdition()->getNom(),
-                    'slug' => $livre->getEdition()->getSlug(),
-                ] : null,
-            ];
-        }
+        $livresData = array_map($this->serializeLivre(...), $livres);
 
         $livresNonPossedes = [];
         if ($auteurSlug !== '') {
@@ -616,7 +465,7 @@ final class ApiController extends AbstractController
                 'titre' => $livre->getTitre(),
                 'anneeParution' => $livre->getAnneeParution(),
                 'isbn' => $livre->getIsbn(),
-                'couvertureUrl' => $this->resolveCouvertureUrl($livre->getCouvertureUrl(), $livre->getIsbn()),
+                'couvertureUrl' => $this->coverService->resolveCouvertureUrl($livre->getCouvertureUrl(), $livre->getIsbn()),
                 'statut' => 'own',
             ];
         }
@@ -704,28 +553,7 @@ final class ApiController extends AbstractController
         $this->entityManager->flush();
 
         return $this->json([
-            'livre' => [
-                'id' => $livre->getId(),
-                'titre' => $livre->getTitre(),
-                'resume' => $livre->getResume(),
-                'couvertureUrl' => $this->resolveCouvertureUrl($livre->getCouvertureUrl(), $livre->getIsbn()),
-                'isbn' => $livre->getIsbn(),
-                'anneeParution' => $livre->getAnneeParution(),
-                'notePerso' => $livre->getNotePerso(),
-                'dateAjout' => $livre->getDateAjout()?->format(\DateTimeInterface::ATOM),
-                'statut' => 'own',
-                'auteur' => [
-                    'id' => $auteur->getId(),
-                    'nomComplet' => $auteur->getNomComplet(),
-                    'slug' => $auteur->getSlug(),
-                ],
-                'categorie' => [
-                    'id' => $categorie->getId(),
-                    'libelle' => $categorie->getLibelle(),
-                    'slug' => $categorie->getSlug(),
-                ],
-                'edition' => null,
-            ],
+            'livre' => $this->serializeLivre($livre),
         ], 201);
     }
 
@@ -766,10 +594,7 @@ final class ApiController extends AbstractController
 
             $auteur = $auteurRepository->findOneBy(['nomComplet' => $auteurNom]);
             if (!$auteur instanceof Auteur) {
-                $slugAuteur = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $auteurNom) ?: $auteurNom), '-'));
-                if ($slugAuteur === '') {
-                    $slugAuteur = 'auteur-' . uniqid();
-                }
+                $slugAuteur = $this->slugify($auteurNom) ?: 'auteur-' . uniqid();
 
                 $auteur = new Auteur();
                 $auteur
@@ -792,10 +617,7 @@ final class ApiController extends AbstractController
                 : '';
 
             if ($categorieLibelle !== '') {
-                $slugCategorie = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $categorieLibelle) ?: $categorieLibelle), '-'));
-                if ($slugCategorie === '') {
-                    $slugCategorie = 'categorie-' . uniqid();
-                }
+                $slugCategorie = $this->slugify($categorieLibelle) ?: 'categorie-' . uniqid();
 
                 $categorie = $categorieRepository->findOneBy(['slug' => $slugCategorie]);
                 if (!$categorie instanceof Categorie) {
@@ -827,10 +649,7 @@ final class ApiController extends AbstractController
             if ($editionNom !== '') {
                 $edition = $editionRepository->findOneBy(['nom' => $editionNom]);
                 if (!$edition instanceof Edition) {
-                    $slugEdition = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $editionNom) ?: $editionNom), '-'));
-                    if ($slugEdition === '') {
-                        $slugEdition = 'edition-' . uniqid();
-                    }
+                    $slugEdition = $this->slugify($editionNom) ?: 'edition-' . uniqid();
 
                     $edition = new Edition();
                     $edition
@@ -897,7 +716,7 @@ final class ApiController extends AbstractController
             if ($cleanOnlineCover !== null) {
                 $couvertureUrl = $cleanOnlineCover;
             } else {
-                $savedLocalPath = $this->saveUploadedCoverImage(
+                $savedLocalPath = $this->coverService->saveUploadedCoverImage(
                     (string) $membre->getSlug(),
                     $photoBase64,
                     $photoMimeType
@@ -926,32 +745,7 @@ final class ApiController extends AbstractController
         $this->entityManager->flush();
 
         return $this->json([
-            'livre' => [
-                'id' => $livre->getId(),
-                'titre' => $livre->getTitre(),
-                'resume' => $livre->getResume(),
-                'couvertureUrl' => $this->resolveCouvertureUrl($livre->getCouvertureUrl(), $livre->getIsbn()),
-                'isbn' => $livre->getIsbn(),
-                'anneeParution' => $livre->getAnneeParution(),
-                'notePerso' => $livre->getNotePerso(),
-                'dateAjout' => $livre->getDateAjout()?->format(\DateTimeInterface::ATOM),
-                'statut' => 'own',
-                'auteur' => [
-                    'id' => $auteur->getId(),
-                    'nomComplet' => $auteur->getNomComplet(),
-                    'slug' => $auteur->getSlug(),
-                ],
-                'categorie' => [
-                    'id' => $categorie->getId(),
-                    'libelle' => $categorie->getLibelle(),
-                    'slug' => $categorie->getSlug(),
-                ],
-                'edition' => $edition ? [
-                    'id' => $edition->getId(),
-                    'nom' => $edition->getNom(),
-                    'slug' => $edition->getSlug(),
-                ] : null,
-            ],
+            'livre' => $this->serializeLivre($livre),
         ], 201);
     }
 
@@ -1001,10 +795,7 @@ final class ApiController extends AbstractController
             }
             $trouve = $auteurRepository->findOneBy(['nomComplet' => $auteurNom]);
             if (!$trouve instanceof Auteur) {
-                $slugAuteur = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $auteurNom) ?: $auteurNom), '-'));
-                if ($slugAuteur === '') {
-                    $slugAuteur = 'auteur-' . uniqid();
-                }
+                $slugAuteur = $this->slugify($auteurNom) ?: 'auteur-' . uniqid();
                 $trouve = (new Auteur())
                     ->setNomComplet($auteurNom)
                     ->setSlug($slugAuteur);
@@ -1030,10 +821,7 @@ final class ApiController extends AbstractController
         } elseif (array_key_exists('categorieLibelle', $payload) && is_string($payload['categorieLibelle'])) {
             $categorieLibelle = trim($payload['categorieLibelle']);
             if ($categorieLibelle !== '') {
-                $slugCategorie = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $categorieLibelle) ?: $categorieLibelle), '-'));
-                if ($slugCategorie === '') {
-                    $slugCategorie = 'categorie-' . uniqid();
-                }
+                $slugCategorie = $this->slugify($categorieLibelle) ?: 'categorie-' . uniqid();
                 $trouve = $categorieRepository->findOneBy(['slug' => $slugCategorie]);
                 if (!$trouve instanceof Categorie) {
                     $trouve = (new Categorie())
@@ -1059,10 +847,7 @@ final class ApiController extends AbstractController
                 if ($editionNom !== '') {
                     $edition = $editionRepository->findOneBy(['nom' => $editionNom]);
                     if (!$edition instanceof Edition) {
-                        $slugEdition = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $editionNom) ?: $editionNom), '-'));
-                        if ($slugEdition === '') {
-                            $slugEdition = 'edition-' . uniqid();
-                        }
+                        $slugEdition = $this->slugify($editionNom) ?: 'edition-' . uniqid();
                         $edition = (new Edition())
                             ->setNom($editionNom)
                             ->setSlug($slugEdition);
@@ -1151,9 +936,9 @@ final class ApiController extends AbstractController
 
             if ($cleanOnlineCover !== null) {
                 $livre->setCouvertureUrl($cleanOnlineCover);
-                $this->deleteLocalCoverIfUnused($couvertureActuelle);
+                $this->coverService->deleteLocalCoverIfUnused($couvertureActuelle);
             } else {
-                $savedLocalPath = $this->saveUploadedCoverImage(
+                $savedLocalPath = $this->coverService->saveUploadedCoverImage(
                     (string) $membre->getSlug(),
                     $photoBase64,
                     $photoMimeType,
@@ -1167,37 +952,8 @@ final class ApiController extends AbstractController
 
         $this->entityManager->flush();
 
-        $categorieFinale = $livre->getCategorie();
-        $editionFinale = $livre->getEdition();
-        $auteurFinal = $livre->getAuteur();
-
         return $this->json([
-            'livre' => [
-                'id' => $livre->getId(),
-                'titre' => $livre->getTitre(),
-                'resume' => $livre->getResume(),
-                'couvertureUrl' => $this->resolveCouvertureUrl($livre->getCouvertureUrl(), $livre->getIsbn()),
-                'isbn' => $livre->getIsbn(),
-                'anneeParution' => $livre->getAnneeParution(),
-                'notePerso' => $livre->getNotePerso(),
-                'dateAjout' => $livre->getDateAjout()?->format(\DateTimeInterface::ATOM),
-                'statut' => 'own',
-                'auteur' => $auteurFinal ? [
-                    'id' => $auteurFinal->getId(),
-                    'nomComplet' => $auteurFinal->getNomComplet(),
-                    'slug' => $auteurFinal->getSlug(),
-                ] : null,
-                'categorie' => $categorieFinale ? [
-                    'id' => $categorieFinale->getId(),
-                    'libelle' => $categorieFinale->getLibelle(),
-                    'slug' => $categorieFinale->getSlug(),
-                ] : null,
-                'edition' => $editionFinale ? [
-                    'id' => $editionFinale->getId(),
-                    'nom' => $editionFinale->getNom(),
-                    'slug' => $editionFinale->getSlug(),
-                ] : null,
-            ],
+            'livre' => $this->serializeLivre($livre),
         ]);
     }
 
