@@ -2,11 +2,8 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { BookOpen, Camera, Loader2, Save, Trash2, X } from "lucide-react";
 import type { LivreMembre, NouveauLivrePayload } from "../lib/books-api";
 import { compressCoverFile } from "../lib/cover-image";
-
-interface OptionItem {
-    slug: string;
-    label: string;
-}
+import { NEW_OPTION_VALUE, type OptionItem } from "../lib/select-options";
+import { SelectOrCreateField } from "./SelectOrCreateField";
 
 interface EditBookModalProps {
     livre: LivreMembre | null;
@@ -17,82 +14,59 @@ interface EditBookModalProps {
     onSave: (livreId: number, payload: Partial<NouveauLivrePayload>) => Promise<void>;
 }
 
-const NEW_OPTION_VALUE = "__new__";
+const INPUT_CLASS =
+    "h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none";
 
-export function EditBookModal({
+export function EditBookModal({ livre, ...rest }: EditBookModalProps) {
+    if (!livre) return null;
+    return <EditBookModalContent key={livre.id} livre={livre} {...rest} />;
+}
+
+function EditBookModalContent({
     livre,
     auteurs,
     categories,
     editions,
     onClose,
     onSave,
-}: EditBookModalProps) {
-    const [titre, setTitre] = useState("");
-    const [auteurMode, setAuteurMode] = useState("");
-    const [auteurNom, setAuteurNom] = useState("");
-    const [categorieMode, setCategorieMode] = useState("");
-    const [categorieLibelle, setCategorieLibelle] = useState("");
-    const [editionMode, setEditionMode] = useState("");
-    const [editionNom, setEditionNom] = useState("");
-    const [anneeParution, setAnneeParution] = useState("");
-    const [isbn, setIsbn] = useState("");
-    const [couvertureUrl, setCouvertureUrl] = useState("");
-    const [resume, setResume] = useState("");
-    const [notePerso, setNotePerso] = useState("");
+}: Omit<EditBookModalProps, "livre"> & { livre: LivreMembre }) {
+    const [titre, setTitre] = useState(livre.titre ?? "");
+    const [auteurMode, setAuteurMode] = useState(
+        livre.auteur.slug ?? auteurs[0]?.slug ?? NEW_OPTION_VALUE,
+    );
+    const [auteurNom, setAuteurNom] = useState(livre.auteur.nomComplet ?? "");
+    const [categorieMode, setCategorieMode] = useState(livre.categorie.slug ?? "");
+    const [categorieLibelle, setCategorieLibelle] = useState(livre.categorie.libelle ?? "");
+    const [editionMode, setEditionMode] = useState(livre.edition?.slug ?? "");
+    const [editionNom, setEditionNom] = useState(livre.edition?.nom ?? "");
+    const [anneeParution, setAnneeParution] = useState(
+        livre.anneeParution !== null && livre.anneeParution !== undefined
+            ? String(livre.anneeParution)
+            : "",
+    );
+    const [isbn, setIsbn] = useState(livre.isbn ?? "");
+    const [couvertureUrl, setCouvertureUrl] = useState(livre.couvertureUrl ?? "");
+    const [resume, setResume] = useState(livre.resume ?? "");
+    const [notePerso, setNotePerso] = useState(livre.notePerso ?? "");
 
-    const [photoBase64, setPhotoBase64] = useState<string | null>(null);
-    const [photoMimeType, setPhotoMimeType] = useState<string | null>(null);
-    const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
-
+    const [capturedPhoto, setCapturedPhoto] = useState<{
+        base64: string;
+        mimeType: string;
+        previewDataUrl: string;
+    } | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const coverInputRef = useRef<HTMLInputElement | null>(null);
 
-    const clearCapturedPhoto = () => {
-        setPhotoBase64(null);
-        setPhotoMimeType(null);
-        setPhotoPreviewUrl(null);
-    };
-
     useEffect(() => {
-        if (!livre) return;
-
-        setTitre(livre.titre ?? "");
-        setAuteurMode(livre.auteur.slug ?? auteurs[0]?.slug ?? NEW_OPTION_VALUE);
-        setAuteurNom(livre.auteur.nomComplet ?? "");
-        setCategorieMode(livre.categorie.slug ?? "");
-        setCategorieLibelle(livre.categorie.libelle ?? "");
-        setEditionMode(livre.edition?.slug ?? "");
-        setEditionNom(livre.edition?.nom ?? "");
-        setAnneeParution(
-            livre.anneeParution !== null && livre.anneeParution !== undefined
-                ? String(livre.anneeParution)
-                : "",
-        );
-        setIsbn(livre.isbn ?? "");
-        setCouvertureUrl(livre.couvertureUrl ?? "");
-        setResume(livre.resume ?? "");
-        setNotePerso(livre.notePerso ?? "");
-        clearCapturedPhoto();
-        setError(null);
-        setSaving(false);
-    }, [livre, auteurs]);
-
-    useEffect(() => {
-        if (!livre) return;
-
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape" && !saving) {
-                onClose();
-            }
+            if (event.key === "Escape" && !saving) onClose();
         };
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [livre, saving, onClose]);
-
-    if (!livre) return null;
+    }, [saving, onClose]);
 
     const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -101,9 +75,7 @@ export function EditBookModal({
 
         try {
             const compressed = await compressCoverFile(file);
-            setPhotoBase64(compressed.base64);
-            setPhotoMimeType(compressed.mimeType);
-            setPhotoPreviewUrl(compressed.previewDataUrl);
+            setCapturedPhoto(compressed);
             setError(null);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Erreur de lecture de la photo.");
@@ -127,9 +99,10 @@ export function EditBookModal({
             return;
         }
 
+        const trimmedYear = anneeParution.trim();
         const parsedYear =
-            anneeParution.trim() !== "" && Number.isFinite(Number(anneeParution.trim()))
-                ? Number(anneeParution.trim())
+            trimmedYear !== "" && Number.isFinite(Number(trimmedYear))
+                ? Number(trimmedYear)
                 : null;
 
         setSaving(true);
@@ -149,9 +122,7 @@ export function EditBookModal({
                         ? categorieLibelle.trim() || undefined
                         : undefined,
                 editionSlug:
-                    editionMode && editionMode !== NEW_OPTION_VALUE
-                        ? editionMode
-                        : "",
+                    editionMode && editionMode !== NEW_OPTION_VALUE ? editionMode : "",
                 editionNom:
                     editionMode === NEW_OPTION_VALUE
                         ? editionNom.trim() || undefined
@@ -161,8 +132,8 @@ export function EditBookModal({
                 couvertureUrl: couvertureUrl.trim(),
                 resume: resume.trim(),
                 notePerso: notePerso.trim(),
-                photoCouvertureBase64: photoBase64 ?? undefined,
-                photoCouvertureMimeType: photoMimeType ?? undefined,
+                photoCouvertureBase64: capturedPhoto?.base64,
+                photoCouvertureMimeType: capturedPhoto?.mimeType,
             });
             onClose();
         } catch (err) {
@@ -233,100 +204,49 @@ export function EditBookModal({
                             required
                             value={titre}
                             onChange={(e) => setTitre(e.target.value)}
-                            className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                            className={INPUT_CLASS}
                         />
                     </div>
 
                     <div className="grid min-w-0 max-w-full gap-4 sm:grid-cols-2">
-                        <div className="min-w-0 max-w-full">
-                            <label htmlFor="edit-book-author" className="mb-1 block text-xs font-medium">
-                                Auteur
-                            </label>
-                            <select
-                                id="edit-book-author"
-                                value={auteurMode}
-                                onChange={(e) => setAuteurMode(e.target.value)}
-                                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                            >
-                                {auteurs.map((a) => (
-                                    <option key={a.slug} value={a.slug}>
-                                        {a.label}
-                                    </option>
-                                ))}
-                                <option value={NEW_OPTION_VALUE}>+ Nouvel auteur...</option>
-                            </select>
+                        <SelectOrCreateField
+                            id="edit-book-author"
+                            label="Auteur"
+                            options={auteurs}
+                            mode={auteurMode}
+                            onModeChange={setAuteurMode}
+                            customValue={auteurNom}
+                            onCustomValueChange={setAuteurNom}
+                            newOptionLabel="+ Nouvel auteur..."
+                            customPlaceholder="Prénom et nom de l'auteur"
+                        />
 
-                            {auteurMode === NEW_OPTION_VALUE && (
-                                <input
-                                    type="text"
-                                    value={auteurNom}
-                                    onChange={(e) => setAuteurNom(e.target.value)}
-                                    placeholder="Prénom et nom de l'auteur"
-                                    className="mt-2 h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                                />
-                            )}
-                        </div>
-
-                        <div className="min-w-0 max-w-full">
-                            <label htmlFor="edit-book-category" className="mb-1 block text-xs font-medium">
-                                Catégorie
-                            </label>
-                            <select
-                                id="edit-book-category"
-                                value={categorieMode}
-                                onChange={(e) => setCategorieMode(e.target.value)}
-                                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                            >
-                                {categories.map((c) => (
-                                    <option key={c.slug} value={c.slug}>
-                                        {c.label}
-                                    </option>
-                                ))}
-                                <option value={NEW_OPTION_VALUE}>+ Nouvelle catégorie...</option>
-                            </select>
-
-                            {categorieMode === NEW_OPTION_VALUE && (
-                                <input
-                                    type="text"
-                                    value={categorieLibelle}
-                                    onChange={(e) => setCategorieLibelle(e.target.value)}
-                                    placeholder="Libellé de la catégorie"
-                                    className="mt-2 h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                                />
-                            )}
-                        </div>
+                        <SelectOrCreateField
+                            id="edit-book-category"
+                            label="Catégorie"
+                            options={categories}
+                            mode={categorieMode}
+                            onModeChange={setCategorieMode}
+                            customValue={categorieLibelle}
+                            onCustomValueChange={setCategorieLibelle}
+                            newOptionLabel="+ Nouvelle catégorie..."
+                            customPlaceholder="Libellé de la catégorie"
+                        />
                     </div>
 
                     <div className="grid min-w-0 max-w-full gap-4 sm:grid-cols-3">
-                        <div className="min-w-0 max-w-full">
-                            <label htmlFor="edit-book-edition" className="mb-1 block text-xs font-medium">
-                                Édition
-                            </label>
-                            <select
-                                id="edit-book-edition"
-                                value={editionMode}
-                                onChange={(e) => setEditionMode(e.target.value)}
-                                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                            >
-                                <option value="">Non précisée</option>
-                                {editions.map((ed) => (
-                                    <option key={ed.slug} value={ed.slug}>
-                                        {ed.label}
-                                    </option>
-                                ))}
-                                <option value={NEW_OPTION_VALUE}>+ Nouvelle édition...</option>
-                            </select>
-
-                            {editionMode === NEW_OPTION_VALUE && (
-                                <input
-                                    type="text"
-                                    value={editionNom}
-                                    onChange={(e) => setEditionNom(e.target.value)}
-                                    placeholder="Nom de l'édition"
-                                    className="mt-2 h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
-                                />
-                            )}
-                        </div>
+                        <SelectOrCreateField
+                            id="edit-book-edition"
+                            label="Édition"
+                            options={editions}
+                            mode={editionMode}
+                            onModeChange={setEditionMode}
+                            customValue={editionNom}
+                            onCustomValueChange={setEditionNom}
+                            newOptionLabel="+ Nouvelle édition..."
+                            customPlaceholder="Nom de l'édition"
+                            emptyOptionLabel="Non précisée"
+                        />
 
                         <div className="min-w-0 max-w-full">
                             <label htmlFor="edit-book-year" className="mb-1 block text-xs font-medium">
@@ -340,7 +260,7 @@ export function EditBookModal({
                                 value={anneeParution}
                                 onChange={(e) => setAnneeParution(e.target.value)}
                                 placeholder="2026"
-                                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                                className={INPUT_CLASS}
                             />
                         </div>
 
@@ -354,7 +274,7 @@ export function EditBookModal({
                                 value={isbn}
                                 onChange={(e) => setIsbn(e.target.value)}
                                 placeholder="9791041430185"
-                                className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                                className={INPUT_CLASS}
                             />
                         </div>
                     </div>
@@ -391,14 +311,14 @@ export function EditBookModal({
                             value={couvertureUrl}
                             onChange={(e) => setCouvertureUrl(e.target.value)}
                             placeholder="https://... ou /uploads/covers/..."
-                            className="h-9 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                            className={INPUT_CLASS}
                         />
 
-                        {photoPreviewUrl && (
+                        {capturedPhoto && (
                             <div className="flex items-center justify-between gap-3 rounded-lg border border-border/80 bg-muted/40 p-2">
                                 <div className="flex min-w-0 items-center gap-2.5">
                                     <img
-                                        src={photoPreviewUrl}
+                                        src={capturedPhoto.previewDataUrl}
                                         alt="Nouvelle photo de couverture"
                                         className="h-14 w-10 shrink-0 rounded border border-border object-cover"
                                     />
@@ -408,7 +328,7 @@ export function EditBookModal({
                                 </div>
                                 <button
                                     type="button"
-                                    onClick={clearCapturedPhoto}
+                                    onClick={() => setCapturedPhoto(null)}
                                     disabled={saving}
                                     aria-label="Retirer la nouvelle photo"
                                     className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-destructive"
