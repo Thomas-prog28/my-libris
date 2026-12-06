@@ -20,6 +20,80 @@ interface BookCardProps {
     onOpenResume?: () => void;
 }
 
+const ACTION_BTN =
+    "inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
+
+function cardClass(isMissing: boolean, layoutClass: string) {
+    return cn(
+        "book-reveal group rounded-xl border transition-colors duration-200",
+        isMissing
+            ? "border-dashed border-border bg-card/70 hover:border-pop/50 hover:bg-muted/50"
+            : "border-border/80 bg-card hover:border-primary/40",
+        layoutClass,
+    );
+}
+
+function BookCardActions({
+    title,
+    hidden,
+    onEdit,
+    onRemove,
+    className,
+}: {
+    title: string;
+    hidden: boolean;
+    onEdit?: () => void;
+    onRemove?: () => void;
+    className?: string;
+}) {
+    if (hidden || (!onEdit && !onRemove)) return null;
+
+    const buttons = (
+        <>
+            {onEdit && (
+                <button
+                    type="button"
+                    onClick={onEdit}
+                    aria-label={`Modifier ${title}`}
+                    className={cn(ACTION_BTN, "hover:text-primary")}
+                >
+                    <Pencil className="h-3.5 w-3.5" />
+                </button>
+            )}
+            {onRemove && (
+                <button
+                    type="button"
+                    onClick={onRemove}
+                    aria-label={`Retirer ${title} de la bibliothèque`}
+                    className={cn(ACTION_BTN, "hover:text-destructive")}
+                >
+                    <Trash2 className="h-3.5 w-3.5" />
+                </button>
+            )}
+        </>
+    );
+
+    return className ? <div className={className}>{buttons}</div> : buttons;
+}
+
+function AddMissingButton({ onClick, label, className }: { onClick?: () => void; label: string; className?: string }) {
+    if (!onClick) return null;
+
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className={cn(
+                "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-primary/30 bg-background px-2.5 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground",
+                className,
+            )}
+        >
+            <Plus className="h-3.5 w-3.5" />
+            {label}
+        </button>
+    );
+}
+
 export function BookCard({
     title,
     author,
@@ -37,278 +111,119 @@ export function BookCard({
 }: BookCardProps) {
     const isMissing = variant === "missing";
     const isCompact = displayMode === "miniatures";
-    const isList = displayMode === "liste";
 
-    if (isList) {
+    if (displayMode === "liste") {
         return (
             <article
                 style={{ animationDelay: `${Math.min(index * 20, 150)}ms` }}
-                className={cn(
-                    "book-reveal group flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 transition-colors duration-200",
-                    isMissing
-                        ? "border-dashed border-border bg-card/70 hover:border-pop/50 hover:bg-muted/50"
-                        : "border-border/80 bg-card hover:border-primary/40",
-                )}
+                className={cardClass(isMissing, "flex items-center justify-between gap-3 px-4 py-2.5")}
             >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <List
-                        className="h-4 w-4 shrink-0 text-muted-foreground/70"
-                        aria-hidden="true"
-                    />
-
-                    <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <h3 className="truncate font-serif text-base font-semibold text-foreground">
-                                {title}
-                            </h3>
-                            <span className="truncate text-xs text-muted-foreground">
-                                {author}
-                                <span aria-hidden="true" className="mx-1 opacity-45">
-                                    ·
-                                </span>
-                                <span className="edition-name">{edition}</span>
-                            </span>
-                        </div>
+                    <List className="h-4 w-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <h3 className="truncate font-serif text-base font-semibold text-foreground">{title}</h3>
+                        <span className="truncate text-xs text-muted-foreground">
+                            {author}
+                            <span aria-hidden="true" className="mx-1 opacity-45">·</span>
+                            <span className="edition-name">{edition}</span>
+                        </span>
                     </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                    <span
-                        className={cn(
-                            "genre-pill hidden sm:inline-flex",
-                            isMissing && "opacity-80",
-                        )}
-                    >
+                    <span className={cn("genre-pill hidden sm:inline-flex", isMissing && "opacity-80")}>
                         {category}
                     </span>
-
-                    {isMissing && onAddMissing ? (
-                        <button
-                            type="button"
-                            onClick={onAddMissing}
-                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-primary/30 bg-background px-2.5 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
-                        >
-                            <Plus className="h-3.5 w-3.5" />
-                            Ajouter
-                        </button>
-                    ) : null}
-
-                    {!isMissing && onEdit ? (
-                        <button
-                            type="button"
-                            onClick={onEdit}
-                            aria-label={`Modifier ${title}`}
-                            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-primary sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        >
-                            <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                    ) : null}
-
-                    {!isMissing && onRemove ? (
-                        <button
-                            type="button"
-                            onClick={onRemove}
-                            aria-label={`Retirer ${title} de la bibliothèque`}
-                            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        >
-                            <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                    ) : null}
+                    {isMissing && <AddMissingButton onClick={onAddMissing} label="Ajouter" />}
+                    <BookCardActions title={title} hidden={isMissing} onEdit={onEdit} onRemove={onRemove} />
                 </div>
             </article>
         );
     }
 
-    if (isCompact) {
-        return (
-            <article
-                style={{ animationDelay: `${Math.min(index * 30, 180)}ms` }}
-                className={cn(
-                    "book-reveal group relative flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-3.5 transition-colors duration-200",
-                    isMissing
-                        ? "border-dashed border-border bg-card/70 hover:border-pop/50 hover:bg-muted/50"
-                        : "border-border/80 bg-card hover:border-primary/40",
-                )}
-            >
+    const titleNode = (
+        <h3
+            className={cn(
+                "font-serif font-semibold leading-snug text-foreground",
+                isCompact ? "mt-0.5 line-clamp-1 text-base sm:text-lg" : "mt-1 text-xl sm:text-2xl",
+            )}
+        >
+            {title}
+        </h3>
+    );
+
+    const summaryClass = cn(
+        "text-muted-foreground",
+        isCompact ? "line-clamp-1 text-xs" : "mt-2 line-clamp-3 text-sm leading-relaxed",
+    );
+
+    return (
+        <article
+            style={{ animationDelay: `${Math.min(index * (isCompact ? 30 : 45), isCompact ? 180 : 240)}ms` }}
+            className={cardClass(
+                isMissing,
+                isCompact
+                    ? "relative flex flex-col justify-between gap-2.5 px-4 py-3.5"
+                    : "relative flex items-start gap-4 p-4 sm:gap-5 sm:p-5",
+            )}
+        >
+            {!isCompact && (
+                <BookCover
+                    title={title}
+                    author={author}
+                    edition={edition}
+                    muted={isMissing}
+                    className="w-20 sm:w-24"
+                    coverUrl={coverUrl ?? undefined}
+                />
+            )}
+
+            <div className={cn("flex min-w-0 flex-1 flex-col", isCompact && "justify-between gap-2.5")}>
                 <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-medium tracking-wide text-muted-foreground">
+                        <p className={cn("text-xs font-medium tracking-wide text-muted-foreground", isCompact && "truncate")}>
                             <span>{author}</span>
-                            <span aria-hidden="true" className="mx-1.5 opacity-45">
-                                ·
-                            </span>
+                            <span aria-hidden="true" className="mx-1.5 opacity-45">·</span>
                             <span className="edition-name">{edition}</span>
                         </p>
-
-                        <h3 className="mt-0.5 line-clamp-1 font-serif text-base font-semibold leading-snug text-foreground sm:text-lg">
-                            {title}
-                        </h3>
+                        {isCompact && titleNode}
                     </div>
 
-                    {!isMissing && (onEdit || onRemove) ? (
-                        <div className="-mr-1 -mt-0.5 flex shrink-0 items-center gap-0.5">
-                            {onEdit ? (
-                                <button
-                                    type="button"
-                                    onClick={onEdit}
-                                    aria-label={`Modifier ${title}`}
-                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-primary sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                            ) : null}
-
-                            {onRemove ? (
-                                <button
-                                    type="button"
-                                    onClick={onRemove}
-                                    aria-label={`Retirer ${title} de la bibliothèque`}
-                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                            ) : null}
-                        </div>
-                    ) : null}
+                    <BookCardActions
+                        title={title}
+                        hidden={isMissing}
+                        onEdit={onEdit}
+                        onRemove={onRemove}
+                        className={cn("-mr-1 flex shrink-0 items-center gap-0.5", isCompact ? "-mt-0.5" : "-mt-1")}
+                    />
                 </div>
 
-                {summary ? (
+                {!isCompact && titleNode}
+
+                {(!isCompact || summary) && (
                     onOpenResume ? (
                         <button
                             type="button"
                             onClick={onOpenResume}
                             title="Lire le résumé complet"
-                            className="line-clamp-1 cursor-pointer text-left text-xs text-muted-foreground transition-colors hover:text-primary"
+                            className={cn(summaryClass, "cursor-pointer text-left transition-colors hover:text-primary")}
                         >
                             {summary}
                         </button>
                     ) : (
-                        <p className="line-clamp-1 text-xs text-muted-foreground">
-                            {summary}
-                        </p>
+                        <p className={summaryClass}>{summary}</p>
                     )
-                ) : null}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <span
-                        className={cn(
-                            "genre-pill",
-                            isMissing && "opacity-80",
-                        )}
-                    >
-                        {category}
-                    </span>
-
-                    {isMissing && onAddMissing ? (
-                        <button
-                            type="button"
-                            onClick={onAddMissing}
-                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-primary/30 bg-background px-2.5 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
-                        >
-                            <Plus className="h-3.5 w-3.5" />
-                            Ajouter
-                        </button>
-                    ) : null}
-                </div>
-            </article>
-        );
-    }
-
-    return (
-        <article
-            style={{ animationDelay: `${Math.min(index * 45, 240)}ms` }}
-            className={cn(
-                "book-reveal group relative flex items-start gap-4 rounded-xl border p-4 transition-colors duration-200 sm:gap-5 sm:p-5",
-                isMissing
-                    ? "border-dashed border-border bg-card/70 hover:border-pop/50 hover:bg-muted/50"
-                    : "border-border/80 bg-card hover:border-primary/40",
-            )}
-        >
-            <BookCover
-                title={title}
-                author={author}
-                edition={edition}
-                muted={isMissing}
-                className="w-20 sm:w-24"
-                {...(coverUrl ? { coverUrl } : {})}
-            />
-
-            <div className="flex min-w-0 flex-1 flex-col">
-                <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-medium tracking-wide text-muted-foreground">
-                        <span>{author}</span>
-                        <span aria-hidden="true" className="mx-1.5 opacity-45">
-                            ·
-                        </span>
-                        <span className="edition-name">{edition}</span>
-                    </p>
-
-                    {!isMissing && (onEdit || onRemove) ? (
-                        <div className="-mr-1 -mt-1 flex shrink-0 items-center gap-0.5">
-                            {onEdit ? (
-                                <button
-                                    type="button"
-                                    onClick={onEdit}
-                                    aria-label={`Modifier ${title}`}
-                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-primary sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                            ) : null}
-
-                            {onRemove ? (
-                                <button
-                                    type="button"
-                                    onClick={onRemove}
-                                    aria-label={`Retirer ${title} de la bibliothèque`}
-                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                            ) : null}
-                        </div>
-                    ) : null}
-                </div>
-
-                <h3 className="mt-1 font-serif text-xl font-semibold leading-snug text-foreground sm:text-2xl">
-                    {title}
-                </h3>
-
-                {onOpenResume ? (
-                    <button
-                        type="button"
-                        onClick={onOpenResume}
-                        title="Lire le résumé complet"
-                        className="mt-2 line-clamp-3 cursor-pointer text-left text-sm leading-relaxed text-muted-foreground transition-colors hover:text-primary"
-                    >
-                        {summary}
-                    </button>
-                ) : (
-                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-                        {summary}
-                    </p>
                 )}
 
-                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span
-                        className={cn(
-                            "genre-pill",
-                            isMissing && "opacity-80",
-                        )}
-                    >
-                        {category}
-                    </span>
-
-                    {isMissing && onAddMissing ? (
-                        <button
-                            type="button"
+                <div className={cn("flex flex-wrap items-center justify-between gap-2", isCompact ? "pt-0.5" : "mt-3.5 pt-1")}>
+                    <span className={cn("genre-pill", isMissing && "opacity-80")}>{category}</span>
+                    {isMissing && (
+                        <AddMissingButton
                             onClick={onAddMissing}
-                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-primary/30 bg-background px-3 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
-                        >
-                            <Plus className="h-3.5 w-3.5" />
-                            Ajouter à ma bibliothèque
-                        </button>
-                    ) : null}
+                            label={isCompact ? "Ajouter" : "Ajouter à ma bibliothèque"}
+                            className={isCompact ? undefined : "px-3"}
+                        />
+                    )}
                 </div>
             </div>
         </article>
